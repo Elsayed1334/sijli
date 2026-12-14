@@ -145,6 +145,7 @@ async function afterSignIn() {
   await handleInvite();
   await loadTeam();
   await loadEntries();
+  await backfillTeamEntries();
   renderAll();
 }
 
@@ -196,6 +197,19 @@ async function loadTeam() {
     const mine = S.members.find((m) => m.id === S.user.uid);
     S.teamRole = (mine && mine.role) || (S.team && S.team.owner === S.user.uid ? "owner" : "viewer");
   } catch (e) { /* rules may hide it */ }
+}
+
+
+async function backfillTeamEntries() {
+  if (!S.team || !S.user) return;
+  const isOwner = S.team.owner === S.user.uid || S.teamRole === "owner";
+  if (!isOwner) return;
+  const mine = S.entries.filter((e) => e.isMine && !e.teamId);
+  if (!mine.length) return;
+  try {
+    await Promise.all(mine.map((e) => updateDoc(doc(db, "entries", e.id), { teamId: S.team.id })));
+    await loadEntries();
+  } catch (e) { /* backfill best-effort */ }
 }
 
 async function loadEntries() {
@@ -839,7 +853,9 @@ async function createTeam() {
     await updateDoc(doc(db, "users", S.user.uid), { teamId: ref.id, teamRole: "owner" });
     S.profile.teamId = ref.id; S.profile.teamRole = "owner";
     await loadTeam();
-    renderTeam();
+    await loadEntries();
+    await backfillTeamEntries();
+    renderAll();
     toast("اتعمل الفريق. ابعت رابط الدعوة لزمايلك.");
   } catch (err) { toast(errMsg(err), true); }
 }
