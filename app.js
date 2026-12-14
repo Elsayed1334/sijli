@@ -721,6 +721,7 @@ async function saveEntry(existing) {
     closeModal();
     await loadEntries();
     renderAll();
+    await refreshShare();
   } catch (err) {
     toast(errMsg(err), true);
     btn.disabled = false; btn.textContent = "حفظ";
@@ -731,6 +732,9 @@ async function deleteEntry(e) {
   if (!confirm("تحذف الحالة «" + (e.title || "") + "» نهائيًا؟")) return;
   try {
     await deleteDoc(doc(db, "entries", e.id));
+    if (S.profile && S.profile.shareToken) {
+      await deleteDoc(doc(db, "sharedEntries", S.profile.shareToken + "_" + e.id)).catch(() => {});
+    }
     closeModal();
     await loadEntries();
     renderAll();
@@ -767,6 +771,7 @@ async function submitQuick(ev) {
     $("qHint").textContent = "";
     await loadEntries();
     renderAll();
+    await refreshShare();
     toast("اتسجلت. تقدر تلاقيها في «الحالات».");
   } catch (err) {
     toast(err.message && err.message.includes("أكبر") ? err.message : errMsg(err), true);
@@ -885,6 +890,12 @@ async function syncShare(token) {
     category: e.category || "", tags: e.tags || [], status: e.status || "open",
     createdAt: e.createdAt || 0, updatedAt: Date.now()
   })));
+}
+
+
+async function refreshShare() {
+  if (!S.profile || !S.profile.shareToken) return;
+  try { await syncShare(S.profile.shareToken); } catch (e) { /* share sync best-effort */ }
 }
 
 /* ---------------- wiring ---------------- */
