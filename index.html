@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سجلّي — يوميات المحاسب</title>
+<meta name="description" content="سجلّي: تسجّل مشاكل الشغل اليومية وحلولها، وتتحوّل مع الوقت لقاعدة معرفة شخصية قابلة للبحث، وتتشارك مع فريقك.">
+<meta name="theme-color" content="#0d7d74">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d7d74'/%3E%3Cpath d='M18 16h20a8 8 0 0 1 8 8v24a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V16z' fill='%23fff' opacity='.95'/%3E%3Cpath d='M24 26h16M24 34h16M24 42h10' stroke='%230d7d74' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="./">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="30" height="30"><rect width="64" height="64" rx="15" fill="currentColor"/><path d="M18 15h19a9 9 0 0 1 9 9v25a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V15z" fill="#fff" opacity=".96"/><path d="M24.5 26h15M24.5 34h15M24.5 42h9" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
+      </span>
+      <span class="brand-text">
+        <strong>سجلّي</strong>
+        <small>يوميات المحاسب</small>
+      </span>
+    </a>
+
+    <nav class="nav-pills" id="navPills" hidden>
+      <button class="pill is-active" data-pane="home">الرئيسية</button>
+      <button class="pill" data-pane="entries">الحالات</button>
+      <button class="pill" data-pane="kb">قاعدة المعرفة</button>
+      <button class="pill" data-pane="team">الفريق</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="btn btn-ghost" id="btnShowAuth" hidden>دخول</button>
+      <button class="btn btn-primary" id="btnNewEntryTop" hidden>
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        حالة جديدة
+      </button>
+      <div class="user-chip" id="userChip" hidden>
+        <span class="avatar" id="avatar">؟</span>
+        <span class="user-name" id="userName"></span>
+        <button class="icon-btn" id="btnSignOut" title="خروج" aria-label="خروج">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M15 17l5-5-5-5M20 12H9M12 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- ================= LANDING ================= -->
+  <section id="view-landing" class="view">
+    <div class="wrap hero">
+      <div class="hero-copy">
+        <span class="eyebrow">دفتر المحاسب اللي بيحفظ اللي اتعلمته</span>
+        <h1>كل مشكلة قابلتك في الشغل…<br><span class="grad">بتتحوّل لقاعدة معرفة</span></h1>
+        <p class="lead">اكتب المشكلة وحلها في دقيقة. بعد شهور هتلاقي نفسك بتدوّر في سجلّك بدل ما تبدأ من الصفر، وبتشاركه مع فريقك.</p>
+        <div class="hero-cta">
+          <button class="btn btn-primary btn-lg" id="btnStart">ابدأ مجانًا</button>
+          <button class="btn btn-outline btn-lg" id="btnLogin">عندي حساب</button>
+        </div>
+        <ul class="hero-points">
+          <li>إدخال سريع مع تصنيف ووسوم ومرفق</li>
+          <li>بحث عربي فعلي في كل اللي كتبته</li>
+          <li>مشاركة مع الفريق برابط قراءة</li>
+        </ul>
+      </div>
+      <div class="hero-card" aria-hidden="true">
+        <div class="mini-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+        <div class="mini-entry">
+          <span class="mini-pill solved">اتحلت</span>
+          <h4>عميل ما دفعش من ٣ شهور</h4>
+          <p>تسجيل مخصص ديون مشكوك فيها، وإقفال الفاتورة مع فرق العملة…</p>
+          <div class="mini-tags"><span>#تحصيل</span><span>#مخصصات</span><span>#ض.ق.م</span></div>
+        </div>
+        <div class="mini-entry">
+          <span class="mini-pill open">معلقة</span>
+          <h4>فروق جرد المخزون آخر الشهر</h4>
+          <p>الجرد الفعلي أقل من الدفتري بـ ٤٣ وحدة…</p>
+          <div class="mini-tags"><span>#مخزون</span><span>#تسويات</span></div>
+        </div>
+        <div class="mini-search">🔍 بحث: «تحصيل» — ١٢ نتيجة</div>
+      </div>
+    </div>
+
+    <div class="wrap features">
+      <article class="feature">
+        <span class="f-ico">📝</span>
+        <h3>سجّل في دقيقة</h3>
+        <p>المشكلة، الحل، التصنيف، والوسوم. مرفق صورة أو PDF لو محتاج.</p>
+      </article>
+      <article class="feature">
+        <span class="f-ico">🔎</span>
+        <h3>دوّر ولاقي</h3>
+        <p>بحث بالكلمة أو التصنيف أو الوسم، بيفهم العربي (أ/ا، ة/ه، ى/ي).</p>
+      </article>
+      <article class="feature">
+        <span class="f-ico">🧠</span>
+        <h3>قاعدة معرفة</h3>
+        <p>الحالات المتشابهة بتتجمع، وكل حالة متعلمة بتبقى مرجع للي بعدها.</p>
+      </article>
+      <article class="feature">
+        <span class="f-ico">👥</span>
+        <h3>مع الفريق</h3>
+        <p>دعوة برابط، صلاحية قراءة أو تحرير، ورابط مشاركة للقراءة فقط.</p>
+      </article>
+    </div>
+
+    <div class="wrap landing-foot">
+      <p>سجلّي مجاني للاستخدام الشخصي وللفرق الصغيرة. بياناتك محفوظة في حسابك، وتقدر تصدّرها في أي وقت (CSV أو PDF).</p>
+    </div>
+  </section>
+
+  <!-- ================= AUTH ================= -->
+  <section id="view-auth" class="view" hidden>
+    <div class="wrap auth-wrap">
+      <div class="auth-card">
+        <div class="auth-tabs">
+          <button class="auth-tab is-active" data-auth="login">تسجيل الدخول</button>
+          <button class="auth-tab" data-auth="signup">حساب جديد</button>
+        </div>
+        <form id="authForm" autocomplete="on" novalidate>
+          <label class="field" id="nameField" hidden>
+            <span>الاسم</span>
+            <input type="text" id="authName" placeholder="اسمك زي ما تحب يظهر" autocomplete="name">
+          </label>
+          <label class="field">
+            <span>البريد الإلكتروني</span>
+            <input type="email" id="authEmail" placeholder="you@example.com" autocomplete="email" required>
+          </label>
+          <label class="field">
+            <span>كلمة المرور</span>
+            <input type="password" id="authPass" placeholder="٦ أحرف على الأقل" autocomplete="current-password" required minlength="6">
+          </label>
+          <div class="auth-error" id="authError" hidden></div>
+          <button class="btn btn-primary btn-block btn-lg" type="submit" id="authSubmit">دخول</button>
+          <div class="auth-links">
+            <button type="button" class="link-btn" id="btnForgot">نسيت كلمة المرور؟</button>
+          </div>
+          <p class="auth-note">بالمتابعة أنت موافق إن السجل بتاعك محفوظ في حسابك ومش بيتشارك مع حد غير اللي تدعوه.</p>
+        </form>
+      </div>
+      <aside class="auth-aside">
+        <h2>سجلّك هو خبرتك</h2>
+        <p>كل مرة تحل مشكلة، اكتبها. بعد سنة هيكون عندك مرجع شخصي مش موجود في أي كتاب.</p>
+        <ul>
+          <li>بحث فوري في كل الحالات</li>
+          <li>تصنيفات جاهزة للمحاسبة والضرايب</li>
+          <li>تصدير CSV و PDF</li>
+          <li>مشاركة مع الفريق</li>
+        </ul>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ================= APP ================= -->
+  <section id="view-app" class="view" hidden>
+    <div class="wrap app-wrap">
+
+      <!-- HOME -->
+      <div class="pane" id="pane-home">
+        <div class="pane-head">
+          <div>
+            <h1 id="greeting">أهلًا</h1>
+            <p class="sub" id="greetingSub">سجّل حالة النهاردة قبل ما تنساها.</p>
+          </div>
+        </div>
+
+        <div class="quick-card">
+          <h2>حالة جديدة</h2>
+          <form id="quickForm">
+            <div class="grid-2">
+              <label class="field">
+                <span>عنوان المشكلة</span>
+                <input type="text" id="qTitle" placeholder="مثال: عميل ما دفعش من ٣ شهور" required maxlength="120">
+              </label>
+              <label class="field">
+                <span>التصنيف</span>
+                <select id="qCategory"></select>
+              </label>
+            </div>
+            <label class="field">
+              <span>المشكلة بالتفصيل</span>
+              <textarea id="qProblem" rows="3" placeholder="ايه اللي حصل، والأرقام، والمطلوب…"></textarea>
+            </label>
+            <label class="field">
+              <span>الحل</span>
+              <textarea id="qSolution" rows="3" placeholder="ايه اللي عملته، والقيد أو الخطوات…"></textarea>
+            </label>
+            <div class="grid-2">
+              <label class="field">
+                <span>وسوم (افصل بفاصلة)</span>
+                <input type="text" id="qTags" placeholder="تحصيل، مخصصات، قيود">
+              </label>
+              <label class="field">
+                <span>الحالة</span>
+                <select id="qStatus">
+                  <option value="open">معلقة</option>
+                  <option value="solved">اتحلت</option>
+                </select>
+              </label>
+            </div>
+            <div class="quick-foot">
+              <label class="file-field">
+                <input type="file" id="qFile" accept="image/*,application/pdf" hidden>
+                <span class="btn btn-ghost btn-sm">📎 أرفق صورة أو PDF (حتى ٥٠٠ ك.ب)</span>
+                <span class="file-name" id="qFileName"></span>
+              </label>
+              <div class="quick-actions">
+                <span class="hint" id="qHint"></span>
+                <button class="btn btn-primary" type="submit" id="qSave">سجّل الحالة</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="stats" id="statsRow"></div>
+
+        <div class="pane-block">
+          <div class="block-head">
+            <h2>آخر الحالات</h2>
+            <button class="link-btn" data-goto="entries">شوف الكل ←</button>
+          </div>
+          <div id="recentList" class="entry-list"></div>
+        </div>
+      </div>
+
+      <!-- ENTRIES -->
+      <div class="pane" id="pane-entries" hidden>
+        <div class="pane-head">
+          <div>
+            <h1>الحالات</h1>
+            <p class="sub" id="entriesCount"></p>
+          </div>
+          <div class="export-group">
+            <button class="btn btn-outline btn-sm" id="btnExportCsv">تصدير CSV</button>
+            <button class="btn btn-outline btn-sm" id="btnExportPdf">تصدير PDF</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16.5 16.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <input type="search" id="searchInput" placeholder="دوّر بكلمة… (مثال: تحصيل، مخزون، قيد)">
+            <button class="icon-btn" id="btnClearSearch" hidden aria-label="مسح">✕</button>
+          </div>
+          <select id="filterCategory"><option value="">كل التصنيفات</option></select>
+          <select id="filterStatus">
+            <option value="">كل الحالات</option>
+            <option value="solved">اتحلت</option>
+            <option value="open">معلقة</option>
+          </select>
+          <select id="filterTag"><option value="">كل الوسوم</option></select>
+          <select id="filterSort">
+            <option value="new">الأحدث أولًا</option>
+            <option value="old">الأقدم أولًا</option>
+          </select>
+        </div>
+
+        <div id="entriesList" class="entry-list"></div>
+      </div>
+
+      <!-- KB -->
+      <div class="pane" id="pane-kb" hidden>
+        <div class="pane-head">
+          <div>
+            <h1>قاعدة المعرفة</h1>
+            <p class="sub">حالاتك متجمعة بالتصنيف، وأكتر الوسوم تكرارًا، والمتشابه بيربط بعضه.</p>
+          </div>
+        </div>
+        <div class="kb-summary" id="kbSummary"></div>
+        <div class="pane-block">
+          <h2>التصنيفات</h2>
+          <div class="kb-grid" id="kbCategories"></div>
+        </div>
+        <div class="pane-block">
+          <h2>أكتر الوسوم</h2>
+          <div class="tag-cloud" id="kbTags"></div>
+        </div>
+        <div class="pane-block">
+          <h2>حالات متشابهة محتاجة مراجعة</h2>
+          <p class="sub">حالات بنفس التصنيف أو وسوم مشتركة، غالبًا ليها نفس الحل.</p>
+          <div id="kbSimilar"></div>
+        </div>
+      </div>
+
+      <!-- TEAM -->
+      <div class="pane" id="pane-team" hidden>
+        <div class="pane-head">
+          <div>
+            <h1>الفريق والمشاركة</h1>
+            <p class="sub">شارك سجلّك مع فريقك بصلاحية قراءة أو تحرير، أو برابط قراءة بس.</p>
+          </div>
+        </div>
+
+        <div class="pane-block" id="teamBlock">
+          <h2>الفريق</h2>
+          <div id="teamContent"></div>
+        </div>
+
+        <div class="pane-block">
+          <h2>رابط مشاركة للقراءة فقط</h2>
+          <p class="sub">أي حد معاه الرابط يفتح الحالات من غير حساب. تقدر توقف الرابط في أي وقت.</p>
+          <div id="shareContent"></div>
+        </div>
+
+        <div class="pane-block">
+          <h2>الحساب</h2>
+          <div id="accountContent"></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap foot-in">
+    <span>سجلّي — يوميات المحاسب · قاعدة معرفة شخصية</span>
+    <span class="dot-sep">·</span>
+    <span>بياناتك في حسابك، وتصديرها متاح في أي وقت</span>
+  </div>
+</footer>
+
+<div id="modalRoot"></div>
+<div id="toast" class="toast" hidden></div>
+<div id="printArea"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

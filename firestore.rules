@@ -1,0 +1,77 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function memberOf(tid) {
+      return tid != null && exists(/databases/$(database)/documents/teams/$(tid)/members/$(me()));
+    }
+    function editorOf(tid) {
+      return tid != null
+        && exists(/databases/$(database)/documents/teams/$(tid)/members/$(me()))
+        && get(/databases/$(database)/documents/teams/$(tid)/members/$(me())).data.role in ['editor', 'owner'];
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && me() == userId;
+    }
+
+    match /teams/{teamId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.owner == me();
+      allow update, delete: if signedIn() && resource.data.owner == me();
+
+      match /members/{memberId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && (
+          (memberId == me()
+            && request.resource.data.role in ['viewer', 'editor']
+            && exists(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode))
+            && get(/databases/$(database)/documents/invites/$(request.resource.data.inviteCode)).data.teamId == teamId)
+          || get(/databases/$(database)/documents/teams/$(teamId)).data.owner == me()
+        );
+        allow update, delete: if signedIn() && (
+          memberId == me()
+          || get(/databases/$(database)/documents/teams/$(teamId)).data.owner == me()
+        );
+      }
+    }
+
+    match /invites/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn() && request.resource.data.createdBy == me();
+      allow delete: if signedIn() && resource.data.createdBy == me();
+    }
+
+    match /entries/{entryId} {
+      allow read: if signedIn() && (resource.data.owner == me() || memberOf(resource.data.teamId));
+      allow create: if signedIn() && request.resource.data.owner == me();
+      allow update, delete: if signedIn() && (resource.data.owner == me() || editorOf(resource.data.teamId));
+
+      match /files/{fileId} {
+        allow read: if signedIn() && (
+          get(/databases/$(database)/documents/entries/$(entryId)).data.owner == me()
+          || memberOf(get(/databases/$(database)/documents/entries/$(entryId)).data.teamId)
+        );
+        allow write: if signedIn() && (
+          get(/databases/$(database)/documents/entries/$(entryId)).data.owner == me()
+          || editorOf(get(/databases/$(database)/documents/entries/$(entryId)).data.teamId)
+        );
+      }
+    }
+
+    match /shareInfo/{token} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.owner == me();
+      allow update, delete: if signedIn() && resource.data.owner == me();
+    }
+
+    match /sharedEntries/{docId} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.owner == me();
+      allow update, delete: if signedIn() && resource.data.owner == me();
+    }
+  }
+}

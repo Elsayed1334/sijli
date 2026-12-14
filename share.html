@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سجلّي — مشاركة للقراءة</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d7d74'/%3E%3Cpath d='M18 16h20a8 8 0 0 1 8 8v24a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V16z' fill='%23fff'/%3E%3Cpath d='M24 26h16M24 34h16M24 42h10' stroke='%230d7d74' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+  .share-head{background:#fff;border-bottom:1px solid var(--line);padding:18px 0}
+  .share-head .wrap{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .share-badge{background:var(--primary-50);color:var(--primary-700);font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px}
+  .share-body{padding:26px 0 60px}
+  .share-title{font-size:24px;letter-spacing:-.4px;margin-bottom:4px}
+  .share-sub{color:var(--muted);font-size:14px;margin-bottom:18px}
+  .s-entry{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:12px}
+  .s-entry h3{font-size:16px;margin-bottom:6px}
+  .s-entry .s-meta{font-size:12.5px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .s-entry .s-label{font-size:12.5px;font-weight:700;color:var(--primary-700);margin-top:10px}
+  .s-entry .s-text{font-size:14px;white-space:pre-wrap;color:#1f2a37}
+  .s-toolbar{display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<header class="share-head">
+  <div class="wrap">
+    <span class="brand-mark" style="color:var(--primary)">
+      <svg viewBox="0 0 64 64" width="28" height="28"><rect width="64" height="64" rx="15" fill="currentColor"/><path d="M18 15h19a9 9 0 0 1 9 9v25a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V15z" fill="#fff" opacity=".96"/><path d="M24.5 26h15M24.5 34h15M24.5 42h9" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>
+    </span>
+    <strong style="font-size:17px">سجلّي</strong>
+    <span class="share-badge">مشاركة للقراءة فقط</span>
+    <span style="margin-inline-start:auto"></span>
+    <a class="btn btn-outline btn-sm" href="./">افتح سجلّي</a>
+  </div>
+</header>
+
+<main class="share-body">
+  <div class="wrap">
+    <h1 class="share-title" id="sTitle">سجل حالات محاسبية</h1>
+    <p class="share-sub" id="sSub">جاري التحميل…</p>
+    <div class="s-toolbar">
+      <div class="search-box" style="flex:1 1 240px">
+        <input type="search" id="sSearch" placeholder="دوّر في الحالات…">
+      </div>
+      <select id="sStatus" class="toolbar-select">
+        <option value="">كل الحالات</option>
+        <option value="solved">اتحلت</option>
+        <option value="open">معلقة</option>
+      </select>
+    </div>
+    <div id="sList"></div>
+  </div>
+</main>
+
+<footer class="site-foot"><div class="wrap foot-in"><span>سجلّي — يوميات المحاسب</span></div></footer>
+
+<script type="module" src="share.js"></script>
+</body>
+</html>
