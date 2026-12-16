@@ -447,7 +447,21 @@ const EN = {
   "لا يوجد قيد مالي (نفس الكيان): حركة كمية فقط — حِمل صنف من مخزن وأفرغه في الثاني بنفس التكلفة.\n\nلو المخازن فروعًا منفصلة محاسبيًا: مدين مخزون الفرع ب / دائن مخزون الفرع أ.": "No monetary entry within the same entity: a quantity movement only, loading the item out of one warehouse and into the other at the same cost.\n\nIf the warehouses are separate accounting branches: Dr branch B inventory / Cr branch A inventory.",
   "إعدام دين غير قابل للتحصيل": "Writing off an irrecoverable debt",
   "تأكد استحالة تحصيل دين من عميل.": "A customer receivable is confirmed uncollectible.",
-  "مدين: مخصص ديون مشكوك في تحصيلها\nدائن: ذمم العملاء\n\nلو المخصص غير كافٍ: الفرق مصروف إضافي. وثّق محاولات التحصيل والإجراء القانوني قبل الإعدام.": "Dr allowance for doubtful debts\nCr receivables\n\nIf the allowance is not enough, the difference is an extra expense. Document the collection attempts and any legal action before writing it off."
+  "مدين: مخصص ديون مشكوك في تحصيلها\nدائن: ذمم العملاء\n\nلو المخصص غير كافٍ: الفرق مصروف إضافي. وثّق محاولات التحصيل والإجراء القانوني قبل الإعدام.": "Dr allowance for doubtful debts\nCr receivables\n\nIf the allowance is not enough, the difference is an extra expense. Document the collection attempts and any legal action before writing it off.",
+  "تصدير كل الحالات CSV": "Export all cases CSV",
+  "تصدير كل الحالات PDF": "Export all cases PDF",
+  "التأمينات الاجتماعية": "Social insurance",
+  "التأمينات — GOSI": "GOSI",
+  "خروج": "Sign out",
+  "تغيير اللغة": "Change language",
+  "مسح": "Clear",
+  "٦ أحرف على الأقل": "At least 6 characters",
+  "اسمك زي ما تحب يظهر": "The name you want shown",
+  "ايه اللي حصل، والأرقام، والمطلوب…": "What happened, the numbers, and what's needed…",
+  "ايه اللي عملته، والقيد أو الخطوات…": "What you did, the entry, or the steps…",
+  "تحصيل، مخصصات، قيود": "collection, provisions, entries",
+  "مثال: عميل ما دفعش من ٣ شهور": "e.g. a client hasn't paid in 3 months",
+  "حالة محتاجة متابعة": "case needs follow-up"
 };
 
 

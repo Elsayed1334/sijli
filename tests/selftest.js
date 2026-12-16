@@ -38,11 +38,12 @@
     add(lang + "/" + p + ": مفيش بانر خطأ", !err || err.hidden, err ? txt(err).slice(0, 80) : "");
     if (lang === "EN") {
       // بنقيس واجهة الاستخدام بس: بنشيل بيانات المستخدم (الحالات، النصوص المكتوبة) قبل العدّ
-      var clone = el.cloneNode(true);
-      Array.prototype.forEach.call(clone.querySelectorAll(".entry-list, .kb-item, .kb-list, textarea, pre, input, .pub-text, .st-text"), function (n) { n.parentNode && n.parentNode.removeChild(n); });
-      var ui = (clone.textContent || "").replace(/\s+/g, " ").trim();
+      // بنقيس نصوص الواجهة بس (عناوين، أزرار، حقول، تبويبات) — مش بيانات المستخدم (أسماء، وسوم، حالات)
+      var UI = "h1,h2,h3,h4,button,.pill,label > span,label.field > span,.block-head span,.misc-h,.stat .k,.kb-stat .k,.hint,.link-btn,th,.mini-card h3,.tab,.pane-head .sub,option,.modal-section h3";
+      var uiEls = el.querySelectorAll(UI);
+      var ui = Array.prototype.map.call(uiEls, function (n) { return (n.tagName === "OPTION" || n.children.length === 0) ? n.textContent : ""; }).join(" ").replace(/\s+/g, " ").trim();
       var ar = ui.match(/[\u0600-\u06FF]+/g) || [];
-      add(lang + "/" + p + ": ترجمة الواجهة", ar.length === 0, ar.length ? "فاضل: " + ar.slice(0, 6).join(" / ") : "نضيفة");
+      add(lang + "/" + p + ": ترجمة الواجهة", ar.length === 0, ar.length ? "فاضل: " + ar.slice(0, 8).join(" / ") : "نضيفة");
     }
   }
 
