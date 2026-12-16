@@ -1108,7 +1108,7 @@ if (document.readyState === "loading") {
 /* ================= الإضافات: صفحات عامة، معايير، صوت، تحليلات، كتاب، تحدي ================= */
 
 const PUBLIC_BASE = "https://sijli.itqan-ifrs.com/c/";
-const SANAD_URL = "https://sanad.itqan-ifrs.com/";
+const SANAD_URL = "https://hesabat.itqan-ifrs.com/";
 const CAT_SLUG = {
   "ضريبة القيمة المضافة": "vat", "الزكاة والضريبة": "zakat", "الرواتب والمستحقات": "payroll",
   "المخزون والجرد": "inventory", "العملاء والتحصيل": "receivables", "الموردون والمشتريات": "payables",
@@ -1408,7 +1408,7 @@ function shareEntryImage(e) {
 function openSanad(e) {
   copyText([e.title, e.problem, e.solution].filter(Boolean).join("\n\n"));
   window.open(SANAD_URL, "_blank", "noopener");
-  toast("اتنسخت بيانات الحالة — الصقها في سند.");
+  toast("اتنسخت بيانات الحالة — افتح سند والصقها في فاتورة أو قيد.");
 }
 
 /* ---- الرئيسية: سلسلة الأيام، الإنجازات، المتابعات، تحدي الأسبوع ---- */
