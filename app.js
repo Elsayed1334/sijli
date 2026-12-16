@@ -392,7 +392,9 @@ function renderHome() {
   const name = (S.profile && S.profile.name) || "محاسب";
   const h = new Date().getHours();
   const greet = h < 12 ? "صباح الخير" : h < 17 ? "نهارك سعيد" : "مساء الخير";
-  $("greeting").textContent = `${greet} يا ${name}`;
+  $("greeting").textContent = isEn()
+    ? `${h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening"}, ${name}`
+    : `${greet} يا ${name}`;
   const open = S.entries.filter((e) => (e.status || "open") === "open").length;
   $("greetingSub").textContent = isEn()
     ? (open ? `You have ${open} open case${open === 1 ? "" : "s"}. Log today's before you forget it.`
@@ -1485,9 +1487,9 @@ function renderHomeExtras() {
   box.innerHTML = `
     <div class="home-grid">
       <div class="mini-card streak-card">
-        <div class="mc-head"><b>سلسلة الأيام</b><span class="chip">${st.days} يوم فيه حالات</span></div>
-        <div class="streak-num">${st.current}<small>يوم متواصل</small></div>
-        <div class="mc-sub">أطول سلسلة: ${st.longest} يوم</div>
+        <div class="mc-head"><b>سلسلة الأيام</b><span class="chip">${isEn() ? `${st.days} days with cases` : `${st.days} يوم فيه حالات`}</span></div>
+        <div class="streak-num">${st.current}<small>${isEn() ? "day streak" : "يوم متواصل"}</small></div>
+        <div class="mc-sub">${isEn() ? `Longest streak: ${st.longest} days` : `أطول سلسلة: ${st.longest} يوم`}</div>
         ${wroteToday ? `<div class="mc-ok">✓ سجلت النهاردة</div>` : `<div class="mc-warn">لسه ما سجلتش النهاردة —<button class="link-btn" data-notify>فعّل تذكير</button></div>`}
         <div class="ach-list">${ach.map((a) => `<span class="ach ${a.got ? "got" : ""}">${a.got ? "🏅" : "○"} ${esc(a.label)}</span>`).join("")}</div>
       </div>
@@ -1553,8 +1555,8 @@ function renderAnalytics() {
   $("anMisc").innerHTML = `
     <div class="misc-grid">
       <div><h3 class="misc-h">أكتر الوسوم</h3><div class="tag-cloud">${topTags.length ? topTags.map(([t, n]) => `<button data-tag-jump="${esc(t)}">${esc(t)}<b>${n}</b></button>`).join("") : '<p class="sub">لسه مفيش وسوم.</p>'}</div></div>
-      <div><h3 class="misc-h">متابعات فاتت موعدها</h3><p class="sub">${openDue ? openDue + " حالة محتاجة متابعة" : "مفيش — كله متظبط."}</p>
-      <h3 class="misc-h" style="margin-top:14px">حالات مفتوحة من غير متابعة</h3><p class="sub">${S.entries.filter((e) => (e.status || "open") === "open" && !e.followUpAt).length} حالة</p></div>
+      <div><h3 class="misc-h">متابعات فاتت موعدها</h3><p class="sub">${openDue ? (isEn() ? `${openDue} case${openDue === 1 ? "" : "s"} need follow-up` : openDue + " حالة محتاجة متابعة") : "مفيش — كله متظبط."}</p>
+      <h3 class="misc-h" style="margin-top:14px">حالات مفتوحة من غير متابعة</h3><p class="sub">${S.entries.filter((e) => (e.status || "open") === "open" && !e.followUpAt).length}${isEn() ? " cases" : " حالة"}</p></div>
     </div>`;
   document.querySelectorAll("[data-tag-jump]").forEach((b) => b.addEventListener("click", () => {
     S.filters.tag = b.dataset.tagJump;
@@ -1600,7 +1602,7 @@ function exportXls(list) {
     rows.map((r) => "<Row>" + r.map(cell).join("") + "</Row>").join("") +
     "</Table></Worksheet></Workbook>";
   download("sijli-" + new Date().toISOString().slice(0, 10) + ".xls", xml, "application/vnd.ms-excel");
-  toast("اتصدّر ملف Excel (" + items.length + " حالة).");
+  toast(isEn() ? `Excel exported (${items.length} cases).` : "اتصدّر ملف Excel (" + items.length + " حالة).");
 }
 
 function exportBook(list) {
