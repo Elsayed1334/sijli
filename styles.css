@@ -378,6 +378,7 @@ body.printing main,body.printing .topbar,body.printing .site-foot,body.printing 
 
 /* الموبايل: شريط تنقل سفلي بدل ما يختفي */
 @media (max-width:900px){
+  .topbar{position:static}
   .topbar-in{flex-wrap:wrap;height:auto;padding:8px 0 6px;gap:8px}
   .nav-pills{
     display:flex;position:static;order:4;width:100%;background:#eef2f6;
