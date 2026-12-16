@@ -1490,9 +1490,9 @@ function renderHomeExtras() {
   box.innerHTML = `
     <div class="home-grid">
       <div class="mini-card streak-card">
-        <div class="mc-head"><b>سلسلة الأيام</b><span class="chip">${isEn() ? `${st.days} days with cases` : `${st.days} يوم فيه حالات`}</span></div>
+        <div class="mc-head"><b>سلسلة الأيام</b><span class="chip">${isEn() ? `${st.days} day${st.days === 1 ? "" : "s"} with cases` : `${st.days} يوم فيه حالات`}</span></div>
         <div class="streak-num">${st.current}<small>${isEn() ? "day streak" : "يوم متواصل"}</small></div>
-        <div class="mc-sub">${isEn() ? `Longest streak: ${st.longest} days` : `أطول سلسلة: ${st.longest} يوم`}</div>
+        <div class="mc-sub">${isEn() ? `Longest streak: ${st.longest} day${st.longest === 1 ? "" : "s"}` : `أطول سلسلة: ${st.longest} يوم`}</div>
         ${wroteToday ? `<div class="mc-ok">✓ ${esc(T("سجلت النهاردة"))}</div>` : `<div class="mc-warn">${esc(T("لسه ما سجلتش النهاردة —"))}<button class="link-btn" data-notify>${esc(T("فعّل تذكير"))}</button></div>`}
         <div class="ach-list">${ach.map((a) => `<span class="ach ${a.got ? "got" : ""}">${a.got ? "🏅" : "○"} ${esc(T(a.label))}</span>`).join("")}</div>
       </div>

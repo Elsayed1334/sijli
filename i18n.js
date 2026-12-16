@@ -304,7 +304,10 @@ const EN = {
   "مفيش أسماء أو أرقام واضحة في النص — راجع بعينك برضه قبل النشر.": "No obvious names or numbers in the text. Still give it a read before publishing.",
   "فتح الصفحة": "Open the page",
   "منشورة كصفحة عامة": "Published as a public page",
-  "الرئيسية": "Home"
+  "الرئيسية": "Home",
+  "سجلت النهاردة": "Logged today",
+  "متابعات مستحقة": "Follow-ups due",
+  "تحدي الأسبوع": "Weekly challenge"
 };
 
 
