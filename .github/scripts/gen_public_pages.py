@@ -5,6 +5,7 @@ import json, os, re, shutil, urllib.parse, urllib.request, html, datetime
 KEY = os.environ.get("FB_KEY", "AIzaSyCiVxRa_M7yedAV6D46-0JVdcdkWe__SRo")
 PROJECT = os.environ.get("PROJECT", "sijli-8bc11")
 BASE = "https://sijli.itqan-ifrs.com"
+OG_IMAGE = BASE + "/assets/og-image.png"
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -46,6 +47,29 @@ def esc(s):
     return html.escape(str(s or ""), quote=True)
 
 
+def clean(text, limit=155):
+    """نص وصف واحد نضيف: مسافات موحّدة، من غير قطع في نص كلمة."""
+    t = re.sub(r"\s+", " ", str(text or "")).strip()
+    if len(t) <= limit:
+        return t
+    cut = t[:limit]
+    sp = cut.rfind(" ")
+    if sp > 60:
+        cut = cut[:sp]
+    return cut.rstrip(" ،,.؛;:—-")
+
+
+def day(ms):
+    """تاريخ ISO لآخر تعديل من مللي ثانية."""
+    try:
+        ms = int(ms or 0)
+    except (TypeError, ValueError):
+        ms = 0
+    if ms <= 0:
+        return datetime.date.today().isoformat()
+    return datetime.datetime.utcfromtimestamp(ms / 1000).date().isoformat()
+
+
 PAGE = """<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -53,12 +77,22 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{title} — سجلّي</title>
 <meta name="description" content="{desc}">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1">
 <link rel="canonical" href="{url}">
 <meta property="og:type" content="article">
+<meta property="og:locale" content="ar_SA">
 <meta property="og:site_name" content="سجلّي — يوميات المحاسب">
 <meta property="og:title" content="{title} — سجلّي">
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
+<meta property="og:image" content="{og_image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{title} — سجلّي">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{title} — سجلّي">
+<meta name="twitter:description" content="{desc}">
+<meta name="twitter:image" content="{og_image}">
 <meta name="theme-color" content="#0d7d74">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d7d74'/%3E%3Cpath d='M18 16h20a8 8 0 0 1 8 8v24a4 4 0 0 1-4 4H22a4 4 0 0 1-4-4V16z' fill='%23fff' opacity='.95'/%3E%3Cpath d='M24 26h16M24 34h16M24 42h10' stroke='%230d7d74' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -75,6 +109,9 @@ PAGE = """<!doctype html>
 .pub-sec{{margin-top:18px}}
 .pub-sec h2{{font-size:13px;font-weight:700;color:#334155;margin-bottom:6px}}
 .pub-text{{font-size:15px;white-space:pre-wrap;background:#fbfcfd;border:1px solid var(--line);border-radius:12px;padding:14px;line-height:1.85}}
+.pub-crumbs{{font-size:12.5px;color:var(--muted);margin-bottom:14px}}
+.pub-crumbs a{{color:var(--primary);text-decoration:none}}
+.pub-crumbs span{{margin:0 4px;opacity:.6}}
 .pub-cta{{background:linear-gradient(135deg,#0d7d74,#0a6159);color:#fff;border-radius:18px;padding:22px;margin-top:18px}}
 .pub-cta h2{{font-size:17px;margin-bottom:6px}}
 .pub-cta p{{font-size:13.5px;opacity:.92;margin-bottom:12px}}
@@ -97,6 +134,7 @@ PAGE = """<!doctype html>
 </header>
 <main class="pub-body">
   <div class="wrap">
+    <nav class="pub-crumbs" aria-label="مسار التصفح"><a href="/">سجلّي</a><span>›</span><a href="/#kb">قاعدة المعرفة</a><span>›</span>{crumb_title}</nav>
     <article class="pub-card">
       <h1>{title}</h1>
       <div class="pub-meta">{meta}</div>
@@ -135,7 +173,9 @@ def main():
         slug = f["slug"]
         keep.add(slug)
         url = BASE + "/c/" + slug + "/"
-        desc = re.sub(r"\s+", " ", str(f.get("problem") or f.get("solution") or ""))[:155]
+        desc = clean(f.get("problem") or f.get("solution") or "", 155)
+        if len(desc) < 60:
+            desc = clean(desc + " — المشكلة والحل والمرجع النظامي من سجلّي، يوميات المحاسب.", 155)
         tags = "".join('<span class="chip tag">#%s</span>' % esc(t) for t in (f.get("tags") or []))
         meta = ('<span class="status-pill %s">%s</span>' % ("solved" if f.get("status") == "solved" else "open",
                                                            "اتحلت" if f.get("status") == "solved" else "معلقة"))
@@ -152,18 +192,39 @@ def main():
         if f.get("standardCode") or f.get("standardRef"):
             body += '<div class="pub-sec"><h2>المرجع النظامي</h2><div class="pub-text">%s</div></div>' % esc(
                 " — ".join([x for x in [f.get("standardCode"), f.get("standardRef")] if x]))
+        pub_ms = f.get("publishedAt") or 0
+        upd_ms = f.get("updatedAt") or pub_ms
         ld = json.dumps({
-            "@context": "https://schema.org", "@type": "Article",
-            "headline": f.get("title"), "inLanguage": "ar",
-            "datePublished": datetime.datetime.utcfromtimestamp((f.get("publishedAt") or 0) / 1000).isoformat() + "Z"
-            if f.get("publishedAt") else None,
-            "publisher": {"@type": "Organization", "name": "سجلّي"},
-            "mainEntityOfPage": url,
+            "@context": "https://schema.org",
+            "@graph": [
+                {
+                    "@type": "Article",
+                    "headline": f.get("title"),
+                    "description": desc,
+                    "inLanguage": "ar",
+                    "datePublished": datetime.datetime.utcfromtimestamp(pub_ms / 1000).isoformat() + "Z" if pub_ms else None,
+                    "dateModified": datetime.datetime.utcfromtimestamp(upd_ms / 1000).isoformat() + "Z" if upd_ms else None,
+                    "image": [OG_IMAGE],
+                    "articleSection": f.get("category") or None,
+                    "keywords": ", ".join([str(t) for t in (f.get("tags") or [])]) or None,
+                    "publisher": {"@type": "Organization", "name": "سجلّي", "url": BASE + "/"},
+                    "mainEntityOfPage": {"@type": "WebPage", "@id": url},
+                },
+                {
+                    "@type": "BreadcrumbList",
+                    "itemListElement": [
+                        {"@type": "ListItem", "position": 1, "name": "سجلّي", "item": BASE + "/"},
+                        {"@type": "ListItem", "position": 2, "name": "قاعدة المعرفة", "item": BASE + "/#kb"},
+                        {"@type": "ListItem", "position": 3, "name": f.get("title"), "item": url},
+                    ],
+                },
+            ],
         }, ensure_ascii=False)
         out_dir = os.path.join(cdir, slug)
         os.makedirs(out_dir, exist_ok=True)
         with open(os.path.join(out_dir, "index.html"), "w", encoding="utf-8") as fh:
-            fh.write(PAGE.format(title=esc(f.get("title")), desc=esc(desc), url=url, meta=meta, body=body, ld=ld))
+            fh.write(PAGE.format(title=esc(f.get("title")), desc=esc(desc), url=url, meta=meta, body=body, ld=ld,
+                                 og_image=OG_IMAGE, crumb_title=esc(clean(f.get("title"), 60))))
 
     for name in os.listdir(cdir):
         p = os.path.join(cdir, name)
@@ -171,7 +232,8 @@ def main():
             shutil.rmtree(p)
 
     today = datetime.date.today().isoformat()
-    urls = [(BASE + "/", today)] + [(BASE + "/c/" + f["slug"] + "/", today) for f in pubs]
+    urls = [(BASE + "/", today)] + [(BASE + "/c/" + f["slug"] + "/", day(f.get("updatedAt") or f.get("publishedAt")))
+                                    for f in pubs]
     sm = ['<?xml version="1.0" encoding="UTF-8"?>',
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     for u, mod in urls:
