@@ -587,6 +587,9 @@ function renderAll() {
   renderAnalytics();
   renderTeam();
   fillSelects();
+  if (typeof getLang === "function" && getLang() === "en") {
+    try { applyDom(document.body); } catch (e) { /* ignore */ }
+  }
 }
 
 function fillSelects() {
@@ -1490,8 +1493,8 @@ function renderHomeExtras() {
         <div class="mc-head"><b>سلسلة الأيام</b><span class="chip">${isEn() ? `${st.days} days with cases` : `${st.days} يوم فيه حالات`}</span></div>
         <div class="streak-num">${st.current}<small>${isEn() ? "day streak" : "يوم متواصل"}</small></div>
         <div class="mc-sub">${isEn() ? `Longest streak: ${st.longest} days` : `أطول سلسلة: ${st.longest} يوم`}</div>
-        ${wroteToday ? `<div class="mc-ok">✓ سجلت النهاردة</div>` : `<div class="mc-warn">لسه ما سجلتش النهاردة —<button class="link-btn" data-notify>فعّل تذكير</button></div>`}
-        <div class="ach-list">${ach.map((a) => `<span class="ach ${a.got ? "got" : ""}">${a.got ? "🏅" : "○"} ${esc(a.label)}</span>`).join("")}</div>
+        ${wroteToday ? `<div class="mc-ok">✓ ${esc(T("سجلت النهاردة"))}</div>` : `<div class="mc-warn">${esc(T("لسه ما سجلتش النهاردة —"))}<button class="link-btn" data-notify>${esc(T("فعّل تذكير"))}</button></div>`}
+        <div class="ach-list">${ach.map((a) => `<span class="ach ${a.got ? "got" : ""}">${a.got ? "🏅" : "○"} ${esc(T(a.label))}</span>`).join("")}</div>
       </div>
 
       <div class="mini-card">
