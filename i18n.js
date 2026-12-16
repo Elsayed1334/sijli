@@ -461,7 +461,10 @@ const EN = {
   "ايه اللي عملته، والقيد أو الخطوات…": "What you did, the entry, or the steps…",
   "تحصيل، مخصصات، قيود": "collection, provisions, entries",
   "مثال: عميل ما دفعش من ٣ شهور": "e.g. a client hasn't paid in 3 months",
-  "حالة محتاجة متابعة": "case needs follow-up"
+  "حالة محتاجة متابعة": "case needs follow-up",
+  "متابعات فاتت موعدها": "Overdue follow-ups",
+  "حالات مفتوحة من غير متابعة": "Open cases with no follow-up",
+  "مفيش — كله متظبط.": "None — all clear."
 };
 
 
