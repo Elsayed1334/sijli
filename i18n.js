@@ -331,7 +331,12 @@ const EN = {
   "تصدير CSV": "Export CSV",
   "تصدير PDF": "Export PDF",
   "أكتر الوسوم": "Most used tags",
-  "التصنيفات": "Categories"
+  "التصنيفات": "Categories",
+  "متوسط مدة الحل": "Average time to solve",
+  "منشورة كصفحات": "Published pages",
+  "مدة الحل والوسوم": "Solve time and tags",
+  "الحالات شهريًا": "Cases per month",
+  "أكتر التصنيفات": "Top categories"
 };
 
 

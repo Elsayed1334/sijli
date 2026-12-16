@@ -9,8 +9,8 @@ import {
   updateDoc, deleteDoc, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, isConfigured } from "./firebase-config.js";
-import { STANDARDS, FRAMEWORKS, JOURNAL_TEMPLATES, WEEKLY_QUESTIONS, SYNONYMS } from "./templates.js?v=20261216q";
-import { T, getLang, setLang, toggleLang, applyDom, initLang, isEn } from "./i18n.js?v=20261216q";
+import { STANDARDS, FRAMEWORKS, JOURNAL_TEMPLATES, WEEKLY_QUESTIONS, SYNONYMS } from "./templates.js?v=20261216r";
+import { T, getLang, setLang, toggleLang, applyDom, initLang, isEn } from "./i18n.js?v=20261216r";
 
 export const CATEGORIES = [
   "ضريبة القيمة المضافة", "الزكاة والضريبة", "الرواتب والمستحقات",
@@ -1528,7 +1528,7 @@ function renderAnalytics() {
   const openDue = S.entries.filter((e) => e.followUpAt && (e.status || "open") === "open" && e.followUpAt <= Date.now()).length;
   sum.innerHTML = `
     <div class="kb-stat"><div class="k">إجمالي الحالات</div><div class="v">${total}</div></div>
-    <div class="kb-stat"><div class="k">متوسط مدة الحل</div><div class="v">${avgDays ? avgDays.toFixed(1) : "—"}<small>${avgDays ? " يوم" : ""}</small></div></div>
+    <div class="kb-stat"><div class="k">متوسط مدة الحل</div><div class="v">${avgDays ? avgDays.toFixed(1) : "—"}<small>${avgDays ? (isEn() ? " days" : " يوم") : ""}</small></div></div>
     <div class="kb-stat"><div class="k">منشورة كصفحات</div><div class="v">${published}</div></div>`;
 
   const byCat = {};
@@ -1543,7 +1543,7 @@ function renderAnalytics() {
   const now = new Date();
   for (let i = 5; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    months.push({ key: d.getFullYear() + "-" + d.getMonth(), label: new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "short" }).format(d), n: 0 });
+    months.push({ key: d.getFullYear() + "-" + d.getMonth(), label: new Intl.DateTimeFormat(isEn() ? "en-GB" : "ar-EG-u-nu-latn", { month: "short" }).format(d), n: 0 });
   }
   S.entries.forEach((e) => {
     const d = new Date(e.createdAt || 0);
