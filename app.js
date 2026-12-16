@@ -821,6 +821,7 @@ async function saveEntry(existing) {
   try {
     if (existing) {
       await updateDoc(doc(db, "entries", existing.id), payload);
+      if (existing.isPublic && existing.slug) await syncPublic(existing.id, { ...existing, ...payload });
       if (file) {
         await saveFileFor(existing.id, file);
         await updateDoc(doc(db, "entries", existing.id), { attachmentCount: (existing.attachmentCount || 0) + 1 });
@@ -851,6 +852,7 @@ async function deleteEntry(e) {
   if (!confirm("تحذف الحالة «" + (e.title || "") + "» نهائيًا؟")) return;
   try {
     await deleteDoc(doc(db, "entries", e.id));
+    if (e.isPublic && e.slug) await deleteDoc(doc(db, "sharedEntries", "pub_" + e.slug)).catch(() => {});
     if (S.profile && S.profile.shareToken) {
       await deleteDoc(doc(db, "sharedEntries", S.profile.shareToken + "_" + e.id)).catch(() => {});
     }
@@ -876,6 +878,8 @@ async function submitQuick(ev) {
       problem: $("qProblem").value.trim(),
       solution: $("qSolution").value.trim(),
       tags: parseTags($("qTags").value),
+      solvedAt: $("qStatus").value === "solved" ? Date.now() : null,
+      standardCode: "", standardRef: "", followUpAt: null, isPublic: false, slug: null,
       owner: S.user.uid, ownerName: S.profile.name || S.user.email,
       teamId: S.profile.teamId || null,
       createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
@@ -1233,6 +1237,21 @@ function confirmPublish(e, hits) {
   });
 }
 
+async function syncPublic(id, e) {
+  if (!e || !e.slug) return;
+  try {
+    await setDoc(doc(db, "sharedEntries", "pub_" + e.slug), {
+      token: "pub", isPublic: true, slug: e.slug,
+      owner: S.user.uid, ownerName: S.profile.name || "",
+      title: e.title || "", problem: e.problem || "", solution: e.solution || "",
+      category: e.category || "", tags: e.tags || [], status: e.status || "open",
+      standardCode: e.standardCode || "", standardRef: e.standardRef || "",
+      createdAt: e.createdAt || Date.now(), updatedAt: Date.now(),
+      publishedAt: e.publishedAt || Date.now()
+    });
+  } catch (err) { /* sync best-effort */ }
+}
+
 async function publishEntry(e) {
   const hits = scanSensitive([e.title, e.problem, e.solution, (e.tags || []).join(" ")].join("\n"));
   const ok = await confirmPublish(e, hits);
@@ -1347,19 +1366,31 @@ function shareEntryImage(e) {
   ctx.fillStyle = "#fff";
   ctx.font = "600 28px 'IBM Plex Sans Arabic', Tahoma, sans-serif";
   ctx.fillText(e.isPublic && e.slug ? PUBLIC_BASE + e.slug + "/" : "sijli.itqan-ifrs.com", W - PAD, H - 34);
-  cv.toBlob(async (blob) => {
-    if (!blob) { toast("مش قادر أعمل الصورة.", true); return; }
-    const file = new File([blob], "sijli-entry.png", { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: e.title || "سجلّي" }); return; } catch (err) { /* fall through to download */ }
-    }
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "sijli-" + (e.title || "entry").slice(0, 24).replace(/\s+/g, "-") + ".png";
-    document.body.appendChild(a); a.click();
-    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
-    toast("اتنزلت الصورة — تقدر تبعتها واتساب أو انستجرام.");
-  }, "image/png");
+  const dataUrl = cv.toDataURL("image/png");
+  const fname = "sijli-" + (e.title || "entry").slice(0, 24).replace(/\s+/g, "-") + ".png";
+  openModal(`
+    <button class="icon-btn modal-close" data-close aria-label="إغلاق">✕</button>
+    <h2>صورة الحالة</h2>
+    <div class="meta">تنزلها أو تبعتها على واتساب أو لينكدإن أو انستجرام.</div>
+    <img class="share-img" src="${dataUrl}" alt="${esc(e.title || "حالة")}">
+    <div class="modal-actions">
+      <a class="btn btn-primary btn-sm" href="${dataUrl}" download="${esc(fname)}">تنزيل الصورة</a>
+      <button class="btn btn-outline btn-sm" id="btnShareNative">مشاركة</button>
+      <span class="spacer"></span>
+      <button class="btn btn-ghost btn-sm" data-close>إغلاق</button>
+    </div>`);
+  const btn = $("btnShareNative");
+  if (btn) btn.addEventListener("click", async () => {
+    try {
+      const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
+      const file = new File([blob], fname, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: e.title || "سجلّي" });
+      } else {
+        toast("المشاركة مش متاحة هنا — نزّل الصورة وابعتها.", true);
+      }
+    } catch (err) { /* cancelled */ }
+  });
 }
 
 function openSanad(e) {
