@@ -1,6 +1,11 @@
 name: public-pages
 
 on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "c/**"
+      - "sitemap.xml"
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
