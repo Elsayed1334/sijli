@@ -9,6 +9,7 @@ import {
   updateDoc, deleteDoc, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, isConfigured } from "./firebase-config.js";
+import { STANDARDS, FRAMEWORKS, JOURNAL_TEMPLATES, WEEKLY_QUESTIONS, SYNONYMS } from "./templates.js";
 
 export const CATEGORIES = [
   "ضريبة القيمة المضافة", "الزكاة والضريبة", "الرواتب والمستحقات",
@@ -96,7 +97,7 @@ function show(view) {
   ["view-landing", "view-auth", "view-app"].forEach((id) => { $(id).hidden = id !== view; });
 }
 function pane(name) {
-  ["home", "entries", "kb", "team"].forEach((p) => {
+  ["home", "entries", "kb", "templates", "analytics", "team"].forEach((p) => {
     const el = $("pane-" + p);
     if (el) el.hidden = p !== name;
   });
@@ -244,22 +245,75 @@ function canEdit(entry) {
 
 function filtered() {
   const f = S.filters;
-  const q = normalize(f.q);
-  const words = q.split(" ").filter(Boolean);
+  const phrase = normalize(f.q);
+  const words = phrase.split(" ").filter((w) => w.length > 1);
   let list = S.entries.slice();
   if (f.cat) list = list.filter((e) => e.category === f.cat);
   if (f.status) list = list.filter((e) => (e.status || "open") === f.status);
   if (f.tag) list = list.filter((e) => e.tags.some((t) => normalize(t) === normalize(f.tag)));
   if (words.length) {
-    list = list.filter((e) => {
-      const hay = normalize([e.title, e.problem, e.solution, e.category, (e.tags || []).join(" ")].join(" "));
-      return words.every((w) => hay.includes(w));
-    });
+    const scored = list.map((e) => ({ e, s: scoreEntry(e, phrase, words) })).filter((x) => x.s > 0);
+    scored.sort((a, b) => b.s - a.s);
+    list = scored.map((x) => x.e);
+    S.searchActive = true;
+  } else {
+    S.searchActive = false;
   }
-  list.sort((a, b) => f.sort === "old"
-    ? (a.createdAt || 0) - (b.createdAt || 0)
-    : (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+  if (f.sort === "old") list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+  else if (!words.length) list.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
   return list;
+}
+
+/* بحث ذكي: وزن لكل حقل + مرادفات عربي/إنجليزي + عبارة كاملة */
+function synsFor(w) {
+  const out = [];
+  Object.keys(SYNONYMS).forEach((k) => {
+    const group = [k].concat(SYNONYMS[k]).map(normalize);
+    if (group.includes(w)) group.forEach((g) => out.push(...g.split(" ")));
+  });
+  return out.filter((x) => x && x.length > 1 && x !== w);
+}
+
+function scoreEntry(e, phrase, words) {
+  const F = {
+    title: normalize(e.title),
+    tags: normalize((e.tags || []).join(" ")),
+    cat: normalize(e.category),
+    std: normalize([e.standardCode, e.standardRef].join(" ")),
+    problem: normalize(e.problem),
+    solution: normalize(e.solution)
+  };
+  const hay = [F.title, F.tags, F.cat, F.std, F.problem, F.solution].join(" ");
+  let score = 0;
+  if (phrase && F.title.includes(phrase)) score += 14;
+  if (phrase && F.problem.includes(phrase)) score += 5;
+  if (phrase && F.solution.includes(phrase)) score += 4;
+  let direct = 0;
+  words.forEach((w) => {
+    let hit = false;
+    if (F.title.includes(w)) { score += 6; hit = true; }
+    if (F.tags.includes(w)) { score += 4; hit = true; }
+    if (F.std.includes(w)) { score += 3; hit = true; }
+    if (F.cat.includes(w)) { score += 2.5; hit = true; }
+    if (F.problem.includes(w)) { score += 1.6; hit = true; }
+    if (F.solution.includes(w)) { score += 1.3; hit = true; }
+    if (hit) direct++;
+  });
+  const allDirect = direct === words.length;
+  if (!allDirect) {
+    const allSyn = words.every((w) => hay.includes(w) || synsFor(w).some((x) => hay.includes(x)));
+    if (!allSyn) return 0;
+    words.forEach((w) => {
+      if (hay.includes(w)) return;
+      synsFor(w).forEach((x) => {
+        if (F.title.includes(x) || F.tags.includes(x)) score += 2.2;
+        else if (hay.includes(x)) score += 1;
+      });
+    });
+    if (score <= 0) return 0;
+  }
+  if (e.status === "solved") score += 0.4;
+  return score;
 }
 
 function entryCard(e) {
@@ -267,16 +321,20 @@ function entryCard(e) {
   const status = e.status || "open";
   const snippet = e.problem || e.solution || "";
   const tags = (e.tags || []).slice(0, 4).map((t) => `<span class="chip tag">#${esc(t)}</span>`).join("");
+  const overdue = e.followUpAt && status !== "solved" && e.followUpAt <= Date.now() + 86400000;
   return `<article class="entry" data-id="${e.id}">
     <div class="entry-top">
       <h3>${hl(e.title || "بدون عنوان", q)}</h3>
+      ${e.isPublic ? '<span class="badge-pub" title="منشورة كصفحة عامة">🌐</span>' : ""}
       <span class="status-pill ${status}">${status === "solved" ? "اتحلت" : "معلقة"}</span>
     </div>
     <p class="entry-snip">${hl(snippet.slice(0, 220), q)}</p>
     <div class="entry-meta">
       <span class="chip cat">${esc(e.category || "أخرى")}</span>
+      ${e.standardCode ? `<span class="chip std">${esc(e.standardCode)}</span>` : ""}
       ${tags}
       <span class="spacer"></span>
+      ${overdue ? `<span class="att-badge due">⏰ متابعة</span>` : ""}
       ${e.attachmentCount ? `<span class="att-badge">📎 ${e.attachmentCount}</span>` : ""}
       ${!e.isMine ? `<span class="att-badge">· ${esc(e.ownerName || "زميل")}</span>` : ""}
       <span class="att-badge">${fmtShort(e.createdAt)}</span>
@@ -335,6 +393,7 @@ function renderHome() {
     ? `عندك ${open} حالة معلقة. سجّل اللي حصل النهاردة قبل ما تنساه.`
     : "كل حالاتك محلولة — سجّل اللي بيحصل النهاردة.";
   renderStats();
+  renderHomeExtras();
   renderRecent();
 }
 
@@ -443,12 +502,22 @@ function renderTeam() {
     </div>`;
     $("btnCreateTeam").addEventListener("click", createTeam);
   } else {
-    const rows = S.members.map((m) => `<div class="team-row">
+    const isOwner = S.team.owner === S.user.uid;
+    const rows = S.members.map((m) => {
+      const mine = m.id === S.user.uid;
+      const manage = isOwner && !mine && m.role !== "owner";
+      return `<div class="team-row">
         <span class="avatar">${esc((m.name || m.email || "?").charAt(0).toUpperCase())}</span>
         <span>${esc(m.name || m.email || "عضو")}<br><small class="sub">${esc(m.email || "")}</small></span>
         <span class="spacer" style="margin-inline-start:auto"></span>
+        ${manage ? `<select class="role-select" data-role-for="${esc(m.id)}">
+            <option value="viewer" ${m.role === "viewer" ? "selected" : ""}>قراءة</option>
+            <option value="editor" ${m.role === "editor" ? "selected" : ""}>تحرير</option>
+          </select>
+          <button class="icon-btn" data-remove-member="${esc(m.id)}" title="إزالة" aria-label="إزالة">✕</button>` : ""}
         <span class="role-pill ${m.role === "owner" ? "owner" : ""}">${m.role === "owner" ? "مالك" : m.role === "editor" ? "تحرير" : "قراءة"}</span>
-      </div>`).join("");
+      </div>`;
+    }).join("");
     box.innerHTML = `<div class="team-card">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
         <h3 style="font-size:16px">${esc(S.team.name || "فريقي")}</h3>
@@ -468,6 +537,7 @@ function renderTeam() {
       </div>` : `<p class="mini-note">الدعوات بيبعتها مالك الفريق.</p>`}
     </div>`;
     if (S.team.owner === S.user.uid) $("btnInvite").addEventListener("click", createInvite);
+    wireTeamRows();
   }
 
   const shareBox = $("shareContent");
@@ -504,6 +574,8 @@ function renderAll() {
   renderHome();
   renderEntries();
   renderKb();
+  renderTemplates();
+  renderAnalytics();
   renderTeam();
   fillSelects();
 }
@@ -550,12 +622,19 @@ async function openEntry(id) {
     ${e.tags && e.tags.length ? `<div class="entry-meta">${e.tags.map((t) => `<span class="chip tag">#${esc(t)}</span>`).join("")}</div>` : ""}
     <div class="modal-section"><h3>المشكلة</h3><div class="modal-body">${esc(e.problem || "—")}</div></div>
     <div class="modal-section"><h3>الحل</h3><div class="modal-body">${esc(e.solution || "—")}</div></div>
+    ${e.standardCode || e.standardRef ? `<div class="modal-section"><h3>المعيار / المرجع النظامي</h3><div class="std-box">${e.standardCode ? `<b>${esc(e.standardCode)}</b>` : ""}${e.standardRef ? `<span>${esc(e.standardRef)}</span>` : ""}</div></div>` : ""}
+    ${e.followUpAt ? `<div class="modal-section"><h3>متابعة</h3><div class="modal-body">${e.status === "solved" ? "اتقفلت" : "مستحقة"} — ${fmtDate(e.followUpAt)}</div></div>` : ""}
     <div class="modal-section" id="attachmentsBox"><h3>المرفقات</h3><p class="sub">بيتم تحميلها…</p></div>
     ${rel.length ? `<div class="modal-section"><h3>حالات متشابهة</h3><div class="related-list">
         ${rel.map((r) => `<div class="related-item" data-rel="${r.id}">${esc(r.title || "بدون عنوان")}<span>${esc(r.category || "")}</span></div>`).join("")}
       </div></div>` : ""}
+    ${e.isPublic && e.slug ? `<div class="modal-section"><h3>الصفحة العامة</h3><div class="copy-row"><input readonly value="${esc(PUBLIC_BASE + e.slug + "/")}" id="pubUrl"><button class="btn btn-outline btn-sm" id="btnCopyPub">نسخ اللينك</button><a class="btn btn-outline btn-sm" href="${esc(PUBLIC_BASE + e.slug + "/")}" target="_blank" rel="noopener">فتح</a></div><p class="mini-note">الصفحة الثابتة بتظهر لجوجل خلال ربع ساعة تقريبًا من النشر.</p></div>` : ""}
     <div class="modal-actions">
       <button class="btn btn-outline btn-sm" id="btnCopyEntry">نسخ كنص</button>
+      <button class="btn btn-outline btn-sm" id="btnEntryPdf">PDF</button>
+      <button class="btn btn-outline btn-sm" id="btnEntryImg">صورة</button>
+      <button class="btn btn-outline btn-sm" id="btnEntrySanad">فاتورة في سند</button>
+      ${editable ? `<button class="btn btn-outline btn-sm" id="btnEntryPublish">${e.isPublic ? "إلغاء النشر" : "انشر كصفحة عامة"}</button>` : ""}
       <span class="spacer"></span>
       ${editable ? `<button class="btn btn-outline btn-sm" id="btnEditEntry">تعديل</button>
       <button class="btn btn-danger btn-sm" id="btnDeleteEntry">حذف</button>` : `<span class="hint">قراءة فقط</span>`}
@@ -563,7 +642,12 @@ async function openEntry(id) {
   $("modalRoot").querySelectorAll("[data-rel]").forEach((el) => {
     el.addEventListener("click", () => openEntry(el.dataset.rel));
   });
-  $("btnCopyEntry").addEventListener("click", () => copyText(`[${e.category || ""}] ${e.title}\n\nالمشكلة:\n${e.problem || ""}\n\nالحل:\n${e.solution || ""}`));
+  $("btnCopyEntry").addEventListener("click", () => copyText(entryAsText(e)));
+  $("btnEntryPdf").addEventListener("click", () => printEntry(e));
+  $("btnEntryImg").addEventListener("click", () => shareEntryImage(e));
+  $("btnEntrySanad").addEventListener("click", () => openSanad(e));
+  if ($("btnCopyPub")) $("btnCopyPub").addEventListener("click", () => copyText(PUBLIC_BASE + e.slug + "/"));
+  if ($("btnEntryPublish")) $("btnEntryPublish").addEventListener("click", () => (e.isPublic ? unpublishEntry(e) : publishEntry(e)));
   if (editable) {
     $("btnEditEntry").addEventListener("click", () => openForm(e));
     $("btnDeleteEntry").addEventListener("click", () => deleteEntry(e));
@@ -610,7 +694,20 @@ function openForm(entry) {
       </div>
       <label class="field"><span>المشكلة</span><textarea id="fProblem" rows="4" placeholder="ايه اللي حصل بالتفصيل…">${esc(e.problem || "")}</textarea></label>
       <label class="field"><span>الحل</span><textarea id="fSolution" rows="4" placeholder="ايه اللي عملته — القيد، الخطوات، المرجع…">${esc(e.solution || "")}</textarea></label>
+      <div class="voice-row">
+        <button type="button" class="btn btn-ghost btn-sm" data-voice="fProblem">🎤 المشكلة بالصوت</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-voice="fSolution">🎤 الحل بالصوت</button>
+        <span class="hint" id="vHint"></span>
+      </div>
       <label class="field"><span>الوسوم</span><input id="fTags" value="${esc((e.tags || []).join(", "))}" placeholder="تحصيل، مخصصات، ض.ق.م"></label>
+      <div class="grid-2">
+        <label class="field"><span>المعيار / المادة القانونية</span><select id="fStandard">${standardOptions(e.standardCode || "")}</select></label>
+        <label class="field"><span>المرجع (فقرة / مادة)</span><input id="fStandardRef" value="${esc(e.standardRef || "")}" placeholder="مثال: الفقرة ٩ — شروط الاعتراف"></label>
+      </div>
+      <div class="grid-2">
+        <label class="field"><span>متابعة في (اختياري)</span><input type="date" id="fFollowUp" value="${e.followUpAt ? new Date(e.followUpAt).toISOString().slice(0, 10) : ""}"></label>
+        <label class="field"><span>قالب جاهز</span><select id="fTemplate"><option value="">— بدون قالب —</option>${templateOptions()}</select></label>
+      </div>
       <div id="similarHint" class="mini-note"></div>
       <label class="file-field" style="margin-top:12px">
         <input type="file" id="fFile" accept="image/*,application/pdf" hidden>
@@ -631,6 +728,8 @@ function openForm(entry) {
   const titleInput = $("fTitle");
   titleInput.addEventListener("input", () => suggestSimilar(titleInput.value, e.id));
   $("entryForm").addEventListener("submit", (ev) => { ev.preventDefault(); saveEntry(entry || null); });
+  document.querySelectorAll("[data-voice]").forEach((b) => b.addEventListener("click", () => startVoice(b.dataset.voice)));
+  if ($("fTemplate")) $("fTemplate").addEventListener("change", (ev) => applyTemplate(ev.target.value));
   titleInput.focus();
 }
 
@@ -702,13 +801,19 @@ async function saveEntry(existing) {
   const btn = $("fSave");
   const title = $("fTitle").value.trim();
   if (!title) { toast("اكتب عنوان المشكلة الأول.", true); return; }
+  const status = $("fStatus").value;
+  const followRaw = ($("fFollowUp") || {}).value || "";
   const payload = {
     title,
     category: $("fCategory").value,
-    status: $("fStatus").value,
+    status,
     problem: $("fProblem").value.trim(),
     solution: $("fSolution").value.trim(),
     tags: parseTags($("fTags").value),
+    standardCode: ($("fStandard") || {}).value || "",
+    standardRef: (($("fStandardRef") || {}).value || "").trim(),
+    followUpAt: followRaw ? new Date(followRaw + "T09:00:00").getTime() : null,
+    solvedAt: status === "solved" ? ((existing && existing.solvedAt) || Date.now()) : null,
     updatedAt: serverTimestamp()
   };
   const file = $("fFile").files[0];
@@ -817,10 +922,11 @@ function download(name, text, type) {
 
 function exportCsv(list) {
   if (!list.length) { toast("مفيش حالات للتصدير.", true); return; }
-  const rows = [["التاريخ", "العنوان", "التصنيف", "الوسوم", "الحالة", "المشكلة", "الحل"]];
+  const rows = [["التاريخ", "العنوان", "التصنيف", "المعيار", "المرجع", "الوسوم", "الحالة", "المشكلة", "الحل", "متابعة", "منشورة"]];
   list.forEach((e) => rows.push([
-    fmtDate(e.createdAt), e.title || "", e.category || "", (e.tags || []).join(" | "),
-    e.status === "solved" ? "اتحلت" : "معلقة", e.problem || "", e.solution || ""
+    fmtDate(e.createdAt), e.title || "", e.category || "", e.standardCode || "", e.standardRef || "",
+    (e.tags || []).join(" | "), e.status === "solved" ? "اتحلت" : "معلقة",
+    e.problem || "", e.solution || "", e.followUpAt ? fmtDate(e.followUpAt) : "", e.isPublic ? "نعم" : "لا"
   ]));
   const csv = "\uFEFF" + rows.map((r) => r.map((c) => '"' + String(c).replace(/"/g, '""') + '"').join(",")).join("\r\n");
   download("sijli-" + new Date().toISOString().slice(0, 10) + ".csv", csv, "text/csv;charset=utf-8");
@@ -994,3 +1100,561 @@ if (document.readyState === "loading") {
 } else {
   wire(); setAuthMode("login"); boot();
 }
+
+/* ================= الإضافات: صفحات عامة، معايير، صوت، تحليلات، كتاب، تحدي ================= */
+
+const PUBLIC_BASE = "https://sijli.itqan-ifrs.com/c/";
+const SANAD_URL = "https://sanad.itqan-ifrs.com/";
+const CAT_SLUG = {
+  "ضريبة القيمة المضافة": "vat", "الزكاة والضريبة": "zakat", "الرواتب والمستحقات": "payroll",
+  "المخزون والجرد": "inventory", "العملاء والتحصيل": "receivables", "الموردون والمشتريات": "payables",
+  "القيود والتسويات": "adjustments", "الإقفال الشهري": "closing", "التقارير المالية": "statements",
+  "الأصول الثابتة": "assets", "البرامج المحاسبية": "software", "العقود والإيجارات": "leases", "أخرى": "case"
+};
+
+/* ---- خيارات المعايير والقوالب ---- */
+function standardOptions(selected) {
+  const groups = {};
+  STANDARDS.forEach((x) => { (groups[x.f] = groups[x.f] || []).push(x); });
+  return ['<option value="">— بدون ربط —</option>'].concat(
+    Object.keys(groups).map((f) => `<optgroup label="${esc(f)}">` +
+      groups[f].map((x) => `<option value="${esc(x.code)}" ${x.code === selected ? "selected" : ""}>${esc(x.code)} — ${esc(x.name)}</option>`).join("") +
+      "</optgroup>")
+  ).join("");
+}
+
+function templateOptions() {
+  return JOURNAL_TEMPLATES.map((t) => `<option value="${esc(t.id)}">${esc(t.title)} — ${esc(t.cat)}</option>`).join("");
+}
+
+function applyTemplate(id) {
+  const t = JOURNAL_TEMPLATES.find((x) => x.id === id);
+  if (!t) return;
+  if ($("fTitle") && !$("fTitle").value.trim()) $("fTitle").value = t.title;
+  if ($("fCategory")) $("fCategory").value = t.cat;
+  if ($("fProblem") && !$("fProblem").value.trim()) $("fProblem").value = t.problem;
+  if ($("fSolution")) $("fSolution").value = t.solution;
+  if ($("fTags")) $("fTags").value = t.tags.join("، ");
+  if ($("fStandard")) $("fStandard").value = t.standard || "";
+  toast("اتحط القالب — عدّل اللي تحبه قبل الحفظ.");
+}
+
+/* ---- ملاحظة صوتية → نص ---- */
+let _rec = null;
+function startVoice(targetId) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const hint = $("vHint");
+  if (!SR) {
+    if (hint) hint.textContent = "المتصفح مش بيدعم الكتابة بالصوت — جرّب Chrome أو اكتب النص.";
+    toast("مفيش دعم للصوت في المتصفح ده.", true);
+    return;
+  }
+  if (_rec) { try { _rec.stop(); } catch (e) { /* ignore */ } _rec = null; return; }
+  const field = $(targetId);
+  if (!field) return;
+  const rec = new SR();
+  rec.lang = "ar-SA";
+  rec.continuous = true;
+  rec.interimResults = true;
+  const base = field.value.trim() ? field.value.replace(/\s+$/, "") + "\n" : "";
+  let finalText = "";
+  rec.onresult = (ev) => {
+    let interim = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) {
+      const r = ev.results[i];
+      if (r.isFinal) finalText += r[0].transcript + " ";
+      else interim += r[0].transcript;
+    }
+    field.value = base + (finalText + interim).trim();
+  };
+  rec.onerror = (ev) => {
+    if (hint) hint.textContent = "التحويل وقف (" + (ev.error || "خطأ") + ") — تقدر تكتب النص أو تجرب تاني.";
+  };
+  rec.onend = () => { _rec = null; if (hint) hint.textContent = "خلص التسجيل — راجع النص وعدّله قبل الحفظ."; };
+  try { rec.start(); } catch (e) { toast("مش قادر أبدأ التسجيل.", true); return; }
+  _rec = rec;
+  if (hint) hint.textContent = "بيسمع… اتكلم عادي، ودوس الزرار تاني عشان توقف.";
+}
+
+/* ---- فحص البيانات التعريفية قبل النشر ---- */
+function scanSensitive(text) {
+  const t = String(text || "");
+  const hits = [];
+  const push = (label, val) => {
+    const v = String(val).trim();
+    if (!v || hits.length >= 8) return;
+    if (hits.some((h) => h.indexOf(v) > -1)) return;
+    hits.push(label + ": " + v);
+  };
+  (t.match(/[\w.+-]+@[\w-]+\.[\w.]{2,}/g) || []).forEach((m) => push("بريد إلكتروني", m));
+  (t.match(/\bSA\d{22}\b/gi) || []).forEach((m) => push("آيبان", m));
+  (t.match(/(?:\+?\d[\d\s-]{8,}\d)/g) || []).forEach((m) => {
+    const d = m.replace(/\D/g, "");
+    if (d.length >= 9) push("رقم", m);
+  });
+  (t.match(/(?:العميل|الشركة|شركة|مؤسسة|مؤسسه|السيد|الأستاذ|الاستاذ|المهندس|الأخ|الشيخ|الدكتور|دكتور|أستاذ)\s+[\u0621-\u064A]{3,}/g) || []).forEach((m) => push("اسم بعد صفة", m));
+  const okLatin = /^(IFRS|IAS|SOCPA|VAT|ZATCA|GOSI|GAAP|IFRIC|Excel|PDF|Word|Google|Saudi|Riyadh|Jeddah|EOSB|STC|Mada)$/;
+  (t.match(/\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,})?\b/g) || [])
+    .filter((w) => !okLatin.test(w.split(" ")[0]))
+    .slice(0, 3).forEach((m) => push("اسم لاتيني", m));
+  return hits;
+}
+
+function slugFor(entry) {
+  const base = CAT_SLUG[entry.category] || "case";
+  return base + "-" + Math.random().toString(36).slice(2, 7);
+}
+
+function confirmPublish(e, hits) {
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    openModal(`
+      <button class="icon-btn modal-close" data-close aria-label="إغلاق">✕</button>
+      <h2>نشر الحالة كصفحة عامة</h2>
+      <div class="meta">اللينك والصفحة بيتعرض فيهم العنوان والمشكلة والحل بس. باقي حالاتك تفضل خاصة.</div>
+      ${hits.length
+        ? `<div class="warn-box"><b>لقيت حاجات ممكن تكون تعريفية:</b><ul>${hits.map((h) => `<li>${esc(h)}</li>`).join("")}</ul><p>شيل الأسماء والأرقام قبل النشر (زرار «تعديل»)، أو انشر زي ما هي لو دي مش بيانات عميل.</p></div>`
+        : `<p class="mini-note">مفيش أسماء أو أرقام واضحة في النص — راجع بعينك برضه قبل النشر.</p>`}
+      <div class="modal-section"><h3>معاينة العنوان</h3><div class="pub-preview"><b>${esc(e.title || "")}</b><p>${esc((e.problem || e.solution || "").slice(0, 220))}</p></div></div>
+      <label class="check-row"><input type="checkbox" id="pubAck"><span>راجعت النص: مفيش اسم عميل أو رقم أو بيانات تعريف.</span></label>
+      <div class="modal-actions"><span class="spacer"></span>
+        <button class="btn btn-ghost btn-sm" data-close>إلغاء</button>
+        <button class="btn btn-primary" id="pubGo" disabled>انشر</button>
+      </div>`);
+    const root = $("modalRoot");
+    const ack = $("pubAck");
+    const go = $("pubGo");
+    if (ack) ack.addEventListener("change", () => { go.disabled = !ack.checked; });
+    if (go) go.addEventListener("click", () => finish(true));
+    root.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => finish(false)));
+    const back = root.querySelector(".modal-back");
+    if (back) back.addEventListener("click", (ev) => { if (ev.target === back) finish(false); });
+  });
+}
+
+async function publishEntry(e) {
+  const hits = scanSensitive([e.title, e.problem, e.solution, (e.tags || []).join(" ")].join("\n"));
+  const ok = await confirmPublish(e, hits);
+  if (!ok) return;
+  const slug = e.slug || slugFor(e);
+  try {
+    await setDoc(doc(db, "sharedEntries", "pub_" + slug), {
+      token: "pub", isPublic: true, slug,
+      owner: S.user.uid, ownerName: S.profile.name || "",
+      title: e.title || "", problem: e.problem || "", solution: e.solution || "",
+      category: e.category || "", tags: e.tags || [], status: e.status || "open",
+      standardCode: e.standardCode || "", standardRef: e.standardRef || "",
+      createdAt: e.createdAt || Date.now(), updatedAt: Date.now(), publishedAt: Date.now()
+    });
+    await updateDoc(doc(db, "entries", e.id), { isPublic: true, slug, updatedAt: serverTimestamp() });
+    await loadEntries();
+    renderAll();
+    closeModal();
+    copyText(PUBLIC_BASE + slug + "/");
+    toast("اتنشرت. اللينك اتنسخ — الصفحة الثابتة بتظهر خلال ربع ساعة.");
+    const fresh = S.entries.find((x) => x.id === e.id);
+    if (fresh) openEntry(fresh.id);
+  } catch (err) { toast(errMsg(err), true); }
+}
+
+async function unpublishEntry(e) {
+  if (!confirm("تلغي نشر الصفحة العامة للحالة دي؟ اللينك هيقف.")) return;
+  try {
+    if (e.slug) await deleteDoc(doc(db, "sharedEntries", "pub_" + e.slug)).catch(() => {});
+    await updateDoc(doc(db, "entries", e.id), { isPublic: false, updatedAt: serverTimestamp() });
+    await loadEntries();
+    renderAll();
+    closeModal();
+    toast("اتلغى النشر.");
+  } catch (err) { toast(errMsg(err), true); }
+}
+
+/* ---- تصدير حالة: نص / PDF / صورة / سند ---- */
+function entryAsText(e) {
+  const parts = ["[" + (e.category || "") + "] " + (e.title || "")];
+  if (e.standardCode || e.standardRef) parts.push("المرجع: " + [e.standardCode, e.standardRef].filter(Boolean).join(" — "));
+  if ((e.tags || []).length) parts.push("الوسوم: " + e.tags.map((t) => "#" + t).join(" "));
+  if (e.problem) parts.push("المشكلة:\n" + e.problem);
+  if (e.solution) parts.push("الحل:\n" + e.solution);
+  if (e.isPublic && e.slug) parts.push(PUBLIC_BASE + e.slug + "/");
+  return parts.join("\n\n");
+}
+
+function printEntry(e) {
+  $("printArea").innerHTML = `<div class="p-item">
+      <h3>${esc(e.title || "بدون عنوان")}</h3>
+      <div class="p-meta">${esc(e.category || "")} · ${e.status === "solved" ? "اتحلت" : "معلقة"} · ${fmtDate(e.createdAt)}${e.standardCode ? " · " + esc(e.standardCode) : ""}${(e.tags || []).length ? " · #" + e.tags.map(esc).join(" #") : ""}</div>
+      ${e.problem ? `<div class="p-label">المشكلة</div><div class="p-text">${esc(e.problem)}</div>` : ""}
+      ${e.solution ? `<div class="p-label">الحل</div><div class="p-text">${esc(e.solution)}</div>` : ""}
+      ${e.standardRef ? `<div class="p-label">المرجع</div><div class="p-text">${esc(e.standardRef)}</div>` : ""}
+    </div>
+    <div class="p-head"><h1>سجلّي — ${esc((S.profile && S.profile.name) || "")}</h1><span>${fmtDate(Date.now())}</span></div>`;
+  document.body.classList.add("printing");
+  window.print();
+  setTimeout(() => document.body.classList.remove("printing"), 800);
+}
+
+function wrapLines(ctx, text, maxWidth) {
+  const out = [];
+  String(text || "").split("\n").forEach((para) => {
+    const words = para.split(/\s+/).filter(Boolean);
+    let line = "";
+    words.forEach((w) => {
+      const test = line ? line + " " + w : w;
+      if (ctx.measureText(test).width > maxWidth && line) { out.push(line); line = w; }
+      else line = test;
+    });
+    out.push(line);
+  });
+  return out;
+}
+
+function shareEntryImage(e) {
+  const W = 1080, H = 1350, PAD = 72;
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d");
+  ctx.direction = "rtl";
+  ctx.textAlign = "right";
+  const grad = ctx.createLinearGradient(0, 0, W, H);
+  grad.addColorStop(0, "#0d7d74");
+  grad.addColorStop(1, "#0a6159");
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 150, W, H - 240);
+  ctx.fillStyle = "rgba(255,255,255,.92)";
+  ctx.font = "600 34px 'IBM Plex Sans Arabic', Tahoma, sans-serif";
+  ctx.fillText("سجلّي — يوميات المحاسب", W - PAD, 92);
+  let y = 230;
+  ctx.fillStyle = "#0e1726";
+  ctx.font = "700 52px 'IBM Plex Sans Arabic', Tahoma, sans-serif";
+  wrapLines(ctx, e.title || "بدون عنوان", W - PAD * 2).slice(0, 3).forEach((ln) => { ctx.fillText(ln, W - PAD, y); y += 64; });
+  y += 6;
+  ctx.font = "600 28px 'IBM Plex Sans Arabic', Tahoma, sans-serif";
+  ctx.fillStyle = "#0a6159";
+  const meta = [e.category || "", e.standardCode || "", e.status === "solved" ? "اتحلت" : "معلقة"].filter(Boolean).join(" · ");
+  ctx.fillText(meta, W - PAD, y); y += 46;
+  ctx.fillStyle = "#e2e8ef"; ctx.fillRect(PAD, y, W - PAD * 2, 2); y += 40;
+  const body = (e.problem ? "المشكلة:\n" + e.problem + "\n\n" : "") + (e.solution ? "الحل:\n" + e.solution : "");
+  ctx.fillStyle = "#1f2a37";
+  ctx.font = "400 32px 'IBM Plex Sans Arabic', Tahoma, sans-serif";
+  const lines = wrapLines(ctx, body.slice(0, 900), W - PAD * 2);
+  const maxLines = Math.floor((H - 300 - y) / 48);
+  lines.slice(0, maxLines).forEach((ln) => { ctx.fillText(ln, W - PAD, y); y += 48; });
+  if (lines.length > maxLines) { ctx.fillStyle = "#5b6b7c"; ctx.fillText("…", W - PAD, y); }
+  ctx.fillStyle = "#0d7d74"; ctx.fillRect(0, H - 90, W, 90);
+  ctx.fillStyle = "#fff";
+  ctx.font = "600 28px 'IBM Plex Sans Arabic', Tahoma, sans-serif";
+  ctx.fillText(e.isPublic && e.slug ? PUBLIC_BASE + e.slug + "/" : "sijli.itqan-ifrs.com", W - PAD, H - 34);
+  cv.toBlob(async (blob) => {
+    if (!blob) { toast("مش قادر أعمل الصورة.", true); return; }
+    const file = new File([blob], "sijli-entry.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: e.title || "سجلّي" }); return; } catch (err) { /* fall through to download */ }
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "sijli-" + (e.title || "entry").slice(0, 24).replace(/\s+/g, "-") + ".png";
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+    toast("اتنزلت الصورة — تقدر تبعتها واتساب أو انستجرام.");
+  }, "image/png");
+}
+
+function openSanad(e) {
+  copyText([e.title, e.problem, e.solution].filter(Boolean).join("\n\n"));
+  window.open(SANAD_URL, "_blank", "noopener");
+  toast("اتنسخت بيانات الحالة — الصقها في سند.");
+}
+
+/* ---- الرئيسية: سلسلة الأيام، الإنجازات، المتابعات، تحدي الأسبوع ---- */
+function dayKey(ms) {
+  const d = new Date(ms || 0);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+function calcStreak() {
+  const days = {};
+  S.entries.forEach((e) => { const k = dayKey(e.createdAt); if (k !== "1970-01-01") days[k] = 1; });
+  const keys = Object.keys(days).sort();
+  let longest = 0, run = 0, prev = null;
+  keys.forEach((k) => {
+    const t = new Date(k + "T00:00:00").getTime();
+    run = prev !== null && t - prev === 86400000 ? run + 1 : 1;
+    longest = Math.max(longest, run);
+    prev = t;
+  });
+  let cur = 0;
+  const d = new Date();
+  if (!days[dayKey(d.getTime())]) d.setDate(d.getDate() - 1);
+  while (days[dayKey(d.getTime())]) { cur++; d.setDate(d.getDate() - 1); }
+  return { current: cur, longest, days: keys.length };
+}
+
+function achievements() {
+  const total = S.entries.length;
+  const solved = S.entries.filter((e) => e.status === "solved").length;
+  const st = calcStreak();
+  const tags = new Set();
+  S.entries.forEach((e) => (e.tags || []).forEach((t) => tags.add(normalize(t))));
+  const published = S.entries.filter((e) => e.isPublic).length;
+  return [
+    { label: "أول حالة", got: total >= 1 },
+    { label: "١٠ حالات", got: total >= 10 },
+    { label: "٥٠ حالة", got: total >= 50 },
+    { label: "١٠٠ حالة", got: total >= 100 },
+    { label: "٥ حالات محلولة", got: solved >= 5 },
+    { label: "٢٥ حالة محلولة", got: solved >= 25 },
+    { label: "٧ أيام متواصلة", got: st.longest >= 7 },
+    { label: "٣٠ يوم متواصل", got: st.longest >= 30 },
+    { label: "١٠ وسوم", got: tags.size >= 10 },
+    { label: "نشرت حالة", got: published >= 1 }
+  ];
+}
+
+function weekIndex() {
+  const now = new Date();
+  const start = new Date(now.getFullYear(), 0, 1);
+  const days = Math.floor((now - start) / 86400000);
+  return Math.floor(days / 7) % WEEKLY_QUESTIONS.length;
+}
+
+function renderHomeExtras() {
+  const box = $("homeExtras");
+  if (!box) return;
+  const st = calcStreak();
+  const ach = achievements();
+  const due = S.entries
+    .filter((e) => e.followUpAt && (e.status || "open") === "open" && e.followUpAt <= Date.now() + 86400000)
+    .sort((a, b) => a.followUpAt - b.followUpAt);
+  const q = WEEKLY_QUESTIONS[weekIndex()];
+  const wroteToday = S.entries.some((e) => dayKey(e.createdAt) === dayKey(Date.now()));
+  const noNotify = !("Notification" in window) || Notification.permission !== "granted";
+
+  box.innerHTML = `
+    <div class="home-grid">
+      <div class="mini-card streak-card">
+        <div class="mc-head"><b>سلسلة الأيام</b><span class="chip">${st.days} يوم فيه حالات</span></div>
+        <div class="streak-num">${st.current}<small>يوم متواصل</small></div>
+        <div class="mc-sub">أطول سلسلة: ${st.longest} يوم</div>
+        ${wroteToday ? `<div class="mc-ok">✓ سجلت النهاردة</div>` : `<div class="mc-warn">لسه ما سجلتش النهاردة —<button class="link-btn" data-notify>فعّل تذكير</button></div>`}
+        <div class="ach-list">${ach.map((a) => `<span class="ach ${a.got ? "got" : ""}">${a.got ? "🏅" : "○"} ${esc(a.label)}</span>`).join("")}</div>
+      </div>
+
+      <div class="mini-card">
+        <div class="mc-head"><b>متابعات مستحقة</b><span class="chip">${due.length}</span></div>
+        ${due.length
+          ? `<div class="fu-list">${due.slice(0, 5).map((e) => `<button class="fu-item" data-fu="${e.id}"><span>${esc(e.title || "بدون عنوان")}</span><small>${fmtShort(e.followUpAt)}</small></button>`).join("")}</div>`
+          : `<p class="mc-sub">مفيش متابعات مستحقة. حدد «متابعة في» في أي حالة معلقة.</p>`}
+      </div>
+
+      <div class="mini-card chal-card">
+        <div class="mc-head"><b>تحدي الأسبوع</b><span class="chip">${esc(q.ref || "")}</span></div>
+        <p class="chal-q">${esc(q.q)}</p>
+        <button class="btn btn-outline btn-sm" data-chal>اعرض الإجابة</button>
+        <div id="chalAnswer" class="chal-a" hidden>${esc(q.a)}</div>
+      </div>
+    </div>`;
+}
+
+/* ---- التحليلات ---- */
+function renderAnalytics() {
+  const sum = $("anSummary");
+  if (!sum) return;
+  const total = S.entries.length;
+  const solvedList = S.entries.filter((e) => e.status === "solved" && e.solvedAt && e.createdAt);
+  const avgDays = solvedList.length
+    ? solvedList.reduce((a, e) => a + Math.max(0, (e.solvedAt - e.createdAt) / 86400000), 0) / solvedList.length
+    : 0;
+  const published = S.entries.filter((e) => e.isPublic).length;
+  const openDue = S.entries.filter((e) => e.followUpAt && (e.status || "open") === "open" && e.followUpAt <= Date.now()).length;
+  sum.innerHTML = `
+    <div class="kb-stat"><div class="k">إجمالي الحالات</div><div class="v">${total}</div></div>
+    <div class="kb-stat"><div class="k">متوسط مدة الحل</div><div class="v">${avgDays ? avgDays.toFixed(1) : "—"}<small>${avgDays ? " يوم" : ""}</small></div></div>
+    <div class="kb-stat"><div class="k">منشورة كصفحات</div><div class="v">${published}</div></div>`;
+
+  const byCat = {};
+  S.entries.forEach((e) => { const c = e.category || "أخرى"; byCat[c] = (byCat[c] || 0) + 1; });
+  const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]).slice(0, 8);
+  const maxCat = cats.length ? cats[0][1] : 1;
+  $("anCats").innerHTML = cats.length
+    ? cats.map(([c, n]) => `<div class="an-row"><span class="an-label">${esc(c)}</span><span class="an-bar"><i style="width:${Math.round((n / maxCat) * 100)}%"></i></span><b class="an-num">${n}</b></div>`).join("")
+    : `<p class="sub">لسه مفيش حالات.</p>`;
+
+  const months = [];
+  const now = new Date();
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ key: d.getFullYear() + "-" + d.getMonth(), label: new Intl.DateTimeFormat("ar-EG-u-nu-latn", { month: "short" }).format(d), n: 0 });
+  }
+  S.entries.forEach((e) => {
+    const d = new Date(e.createdAt || 0);
+    const k = d.getFullYear() + "-" + d.getMonth();
+    const m = months.find((x) => x.key === k);
+    if (m) m.n++;
+  });
+  const maxM = Math.max(1, ...months.map((m) => m.n));
+  $("anMonths").innerHTML = `<div class="month-bars">${months.map((m) => `<div class="mb"><span class="mb-n">${m.n}</span><i style="height:${Math.round((m.n / maxM) * 100)}%"></i><span class="mb-l">${esc(m.label)}</span></div>`).join("")}</div>`;
+
+  const tagCount = {};
+  S.entries.forEach((e) => (e.tags || []).forEach((t) => { tagCount[t] = (tagCount[t] || 0) + 1; }));
+  const topTags = Object.entries(tagCount).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  $("anMisc").innerHTML = `
+    <div class="misc-grid">
+      <div><h3 class="misc-h">أكتر الوسوم</h3><div class="tag-cloud">${topTags.length ? topTags.map(([t, n]) => `<button data-tag-jump="${esc(t)}">${esc(t)}<b>${n}</b></button>`).join("") : '<p class="sub">لسه مفيش وسوم.</p>'}</div></div>
+      <div><h3 class="misc-h">متابعات فاتت موعدها</h3><p class="sub">${openDue ? openDue + " حالة محتاجة متابعة" : "مفيش — كله متظبط."}</p>
+      <h3 class="misc-h" style="margin-top:14px">حالات مفتوحة من غير متابعة</h3><p class="sub">${S.entries.filter((e) => (e.status || "open") === "open" && !e.followUpAt).length} حالة</p></div>
+    </div>`;
+  document.querySelectorAll("[data-tag-jump]").forEach((b) => b.addEventListener("click", () => {
+    S.filters.tag = b.dataset.tagJump;
+    if ($("filterTag")) $("filterTag").value = b.dataset.tagJump;
+    pane("entries"); renderEntries();
+  }));
+}
+
+/* ---- مكتبة القوالب ---- */
+function renderTemplates() {
+  const box = $("tplList");
+  if (!box) return;
+  const q = normalize(($("tplSearch") || {}).value || "");
+  const cat = ($("tplCat") || {}).value || "";
+  const list = JOURNAL_TEMPLATES.filter((t) => {
+    if (cat && t.cat !== cat) return false;
+    if (!q) return true;
+    return normalize([t.title, t.cat, t.problem, t.solution, (t.tags || []).join(" "), t.standard].join(" ")).includes(q);
+  });
+  box.innerHTML = list.length ? list.map((t) => `<article class="tpl">
+      <div class="tpl-top"><h3>${esc(t.title)}</h3><span class="chip cat">${esc(t.cat)}</span>${t.standard ? `<span class="chip std">${esc(t.standard)}</span>` : ""}</div>
+      <p class="tpl-p">${esc(t.problem)}</p>
+      <pre class="tpl-s">${esc(t.solution)}</pre>
+      <div class="tpl-actions">
+        <button class="btn btn-primary btn-sm" data-tpl-use="${t.id}">استخدم في حالة جديدة</button>
+        <button class="btn btn-outline btn-sm" data-tpl-copy="${t.id}">نسخ</button>
+      </div>
+    </article>`).join("") : `<div class="empty"><strong>مفيش قوالب مطابقة</strong>جرّب كلمة تانية.</div>`;
+}
+
+/* ---- تصدير Excel وكتاب PDF ---- */
+function exportXls(list) {
+  const items = (list && list.length) ? list : S.entries;
+  if (!items.length) { toast("مفيش حالات للتصدير.", true); return; }
+  const head = ["التاريخ", "العنوان", "التصنيف", "المعيار", "المرجع", "الوسوم", "الحالة", "المشكلة", "الحل", "متابعة", "منشورة"];
+  const rows = items.map((e) => [fmtDate(e.createdAt), e.title || "", e.category || "", e.standardCode || "", e.standardRef || "",
+    (e.tags || []).join(" | "), e.status === "solved" ? "اتحلت" : "معلقة", e.problem || "", e.solution || "",
+    e.followUpAt ? fmtDate(e.followUpAt) : "", e.isPublic ? "نعم" : "لا"]);
+  const cell = (v) => `<Cell><Data ss:Type="String">${esc(String(v == null ? "" : v))}</Data></Cell>`;
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<?mso-application progid="Excel.Sheet"?>\n' +
+    '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+    '<Worksheet ss:Name="sijli"><Table><Row>' + head.map(cell).join("") + "</Row>" +
+    rows.map((r) => "<Row>" + r.map(cell).join("") + "</Row>").join("") +
+    "</Table></Worksheet></Workbook>";
+  download("sijli-" + new Date().toISOString().slice(0, 10) + ".xls", xml, "application/vnd.ms-excel");
+  toast("اتصدّر ملف Excel (" + items.length + " حالة).");
+}
+
+function exportBook(list) {
+  const items = (list && list.length) ? list : S.entries;
+  if (!items.length) { toast("مفيش حالات نعمل منها كتاب.", true); return; }
+  const byCat = {};
+  items.forEach((e) => { const c = e.category || "أخرى"; (byCat[c] = byCat[c] || []).push(e); });
+  const cats = Object.keys(byCat).sort((a, b) => byCat[b].length - byCat[a].length);
+  const standards = {};
+  items.forEach((e) => { if (e.standardCode) standards[e.standardCode] = (standards[e.standardCode] || 0) + 1; });
+  const name = (S.profile && S.profile.name) || "";
+  const cover = `<div class="book-cover">
+      <div class="bc-brand">سجلّي — يوميات المحاسب</div>
+      <h1>مشاكل المحاسبين<br>وحلولها</h1>
+      <p class="bc-sub">${items.length} حالة عملية من سجل ${esc(name)}</p>
+      <p class="bc-date">${fmtDate(Date.now())}</p>
+      <div class="bc-foot">sijli.itqan-ifrs.com</div>
+    </div>`;
+  const toc = `<div class="book-page"><h1 class="book-h1">الفهرس</h1>` +
+    cats.map((c) => `<div class="toc-cat"><b>${esc(c)}</b> <span>${byCat[c].length} حالة</span><ol>${byCat[c].map((e) => `<li>${esc(e.title || "بدون عنوان")}</li>`).join("")}</ol></div>`).join("") + `</div>`;
+  const body = cats.map((c) => `<div class="book-page"><h1 class="book-h1">${esc(c)}</h1>` +
+    byCat[c].map((e) => `<div class="book-entry">
+        <h2>${esc(e.title || "بدون عنوان")}</h2>
+        <div class="be-meta">${e.status === "solved" ? "محلولة" : "مفتوحة"} · ${fmtDate(e.createdAt)}${e.standardCode ? " · " + esc(e.standardCode) : ""}${(e.tags || []).length ? " · " + e.tags.map((t) => esc("#" + t)).join(" ") : ""}</div>
+        ${e.problem ? `<div class="be-label">المشكلة</div><div class="be-text">${esc(e.problem)}</div>` : ""}
+        ${e.solution ? `<div class="be-label">الحل</div><div class="be-text">${esc(e.solution)}</div>` : ""}
+        ${e.standardRef ? `<div class="be-ref">المرجع: ${esc(e.standardRef)}</div>` : ""}
+      </div>`).join("") + `</div>`).join("");
+  const keys = Object.keys(standards);
+  const src = keys.length ? `<div class="book-page"><h1 class="book-h1">المصادر والمراجع</h1><ul class="book-src">` +
+    keys.map((k) => `<li>${esc(k)} <span>(${standards[k]} حالة)</span></li>`).join("") +
+    `</ul><p class="be-ref">المحتوى مجموع من سجل حالات شخصي بغرض المشاركة العلمية، وليس استشارة قانونية أو ضريبية. راجع الأنظمة والمعايير السارية قبل التطبيق.</p></div>` : "";
+  $("printArea").innerHTML = cover + toc + body + src;
+  document.body.classList.add("printing");
+  window.print();
+  setTimeout(() => document.body.classList.remove("printing"), 800);
+  toast("اختار «حفظ كـ PDF» في نافذة الطباعة.");
+}
+
+/* ---- الفريق: تغيير الصلاحيات ---- */
+function wireTeamRows() {
+  document.querySelectorAll("[data-role-for]").forEach((sel) => sel.addEventListener("change", async () => {
+    try {
+      await updateDoc(doc(db, "teams", S.team.id, "members", sel.dataset.roleFor), { role: sel.value });
+      toast("اتغيّرت الصلاحية.");
+      await loadTeam(); renderTeam();
+    } catch (err) { toast(errMsg(err), true); }
+  }));
+  document.querySelectorAll("[data-remove-member]").forEach((b) => b.addEventListener("click", async () => {
+    if (!confirm("تشيل العضو من الفريق؟")) return;
+    try {
+      await deleteDoc(doc(db, "teams", S.team.id, "members", b.dataset.removeMember));
+      toast("اتشال من الفريق.");
+      await loadTeam(); renderTeam();
+    } catch (err) { toast(errMsg(err), true); }
+  }));
+}
+
+/* ---- تذكير محلي ---- */
+function askNotify() {
+  if (!("Notification" in window)) { toast("المتصفح مش بيدعم الإشعارات.", true); return; }
+  Notification.requestPermission().then((p) => {
+    if (p === "granted") {
+      toast("التذكير اتفعّل — هنفكّرك لو ماسجلتش.");
+      try { new Notification("سجلّي", { body: "هنفكّرك تسجّل حالة كل يوم." }); } catch (e) { /* ignore */ }
+    } else toast("الإشعارات مرفوضة من المتصفح.", true);
+  });
+}
+
+function checkReminders() {
+  if (!S.user) return;
+  const today = dayKey(Date.now());
+  const wroteToday = S.entries.some((e) => dayKey(e.createdAt) === today);
+  if (!wroteToday && "Notification" in window && Notification.permission === "granted" && !localStorage.getItem("sijli.remind." + today)) {
+    try {
+      new Notification("سجلّي — فاضل تسجّل النهاردة", { body: "اكتب المشكلة اللي قابلتك وحلها، وخلّي سجلك يكبر." });
+      localStorage.setItem("sijli.remind." + today, "1");
+    } catch (e) { /* ignore */ }
+  }
+}
+
+/* ---- تشغيل الإضافات ---- */
+function initFeatures() {
+  if ($("btnExportXls")) $("btnExportXls").addEventListener("click", () => exportXls(S.entries));
+  if ($("btnExportBook")) $("btnExportBook").addEventListener("click", () => exportBook(S.entries));
+  if ($("tplCat")) {
+    $("tplCat").innerHTML = '<option value="">كل الأنواع</option>' +
+      Array.from(new Set(JOURNAL_TEMPLATES.map((t) => t.cat))).map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+    $("tplCat").addEventListener("change", renderTemplates);
+  }
+  if ($("tplSearch")) $("tplSearch").addEventListener("input", renderTemplates);
+  document.addEventListener("click", (ev) => {
+    const t = ev.target.closest("[data-tpl-use]");
+    if (t) { openForm(null); setTimeout(() => { if ($("fTemplate")) { $("fTemplate").value = t.dataset.tplUse; applyTemplate(t.dataset.tplUse); } }, 40); return; }
+    const c = ev.target.closest("[data-tpl-copy]");
+    if (c) { const tpl = JOURNAL_TEMPLATES.find((x) => x.id === c.dataset.tplCopy); if (tpl) copyText(tpl.title + "\n\n" + tpl.problem + "\n\n" + tpl.solution); return; }
+    const ch = ev.target.closest("[data-chal]");
+    if (ch) { const box = $("chalAnswer"); if (box) box.hidden = !box.hidden; return; }
+    const fu = ev.target.closest("[data-fu]");
+    if (fu) { openEntry(fu.dataset.fu); return; }
+    const nt = ev.target.closest("[data-notify]");
+    if (nt) { askNotify(); }
+  });
+  const iv = setInterval(() => { if (S.ready) { checkReminders(); clearInterval(iv); } }, 1500);
+}
+
+initFeatures();
