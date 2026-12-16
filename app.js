@@ -10,6 +10,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, isConfigured } from "./firebase-config.js";
 import { STANDARDS, FRAMEWORKS, JOURNAL_TEMPLATES, WEEKLY_QUESTIONS, SYNONYMS } from "./templates.js";
+import { T, getLang, setLang, toggleLang, applyDom, initLang, isEn } from "./i18n.js";
 
 export const CATEGORIES = [
   "ضريبة القيمة المضافة", "الزكاة والضريبة", "الرواتب والمستحقات",
@@ -345,9 +346,13 @@ function entryCard(e) {
 function renderEntries() {
   const list = filtered();
   const box = $("entriesList");
-  $("entriesCount").textContent = list.length
-    ? `${list.length} حالة${S.filters.q ? ` فيها «${S.filters.q}»` : ""} من إجمالي ${S.entries.length}`
-    : `مفيش نتايج — عندك ${S.entries.length} حالة محفوظة`;
+  $("entriesCount").textContent = isEn()
+    ? (list.length
+        ? `${list.length} case${list.length === 1 ? "" : "s"}${S.filters.q ? ` matching “${S.filters.q}”` : ""} out of ${S.entries.length}`
+        : `No results — you have ${S.entries.length} saved case${S.entries.length === 1 ? "" : "s"}`)
+    : (list.length
+        ? `${list.length} حالة${S.filters.q ? ` فيها «${S.filters.q}»` : ""} من إجمالي ${S.entries.length}`
+        : `مفيش نتايج — عندك ${S.entries.length} حالة محفوظة`);
   if (!list.length) {
     box.innerHTML = `<div class="empty"><strong>مفيش حالات مطابقة</strong>جرّب كلمة تانية، أو شيل الفلاتر، أو سجّل الحالة من زرار «حالة جديدة».</div>`;
     return;
@@ -389,9 +394,11 @@ function renderHome() {
   const greet = h < 12 ? "صباح الخير" : h < 17 ? "نهارك سعيد" : "مساء الخير";
   $("greeting").textContent = `${greet} يا ${name}`;
   const open = S.entries.filter((e) => (e.status || "open") === "open").length;
-  $("greetingSub").textContent = open
-    ? `عندك ${open} حالة معلقة. سجّل اللي حصل النهاردة قبل ما تنساه.`
-    : "كل حالاتك محلولة — سجّل اللي بيحصل النهاردة.";
+  $("greetingSub").textContent = isEn()
+    ? (open ? `You have ${open} open case${open === 1 ? "" : "s"}. Log today's before you forget it.`
+            : "All your cases are solved. Log what happens today.")
+    : (open ? `عندك ${open} حالة معلقة. سجّل اللي حصل النهاردة قبل ما تنساه.`
+            : "كل حالاتك محلولة — سجّل اللي بيحصل النهاردة.");
   renderStats();
   renderHomeExtras();
   renderRecent();
@@ -420,7 +427,7 @@ function renderKb() {
   $("kbCategories").innerHTML = cats.length
     ? cats.map(([c, v]) => `<div class="kb-cat" data-cat="${esc(c)}">
         <h4>${esc(c)}</h4>
-        <div class="num">${v.total}<small>حالة · ${v.solved} اتحلت</small></div>
+        <div class="num">${v.total}<small>${isEn() ? `case${v.total === 1 ? "" : "s"} · ${v.solved} solved` : `حالة · ${v.solved} اتحلت`}</small></div>
         <div class="bar"><i style="width:${Math.round((v.solved / v.total) * 100)}%"></i></div>
       </div>`).join("")
     : `<div class="empty"><strong>مفيش تصنيفات بعد</strong>أول ما تسجّل حالات هتتجمع هنا.</div>`;
@@ -1608,7 +1615,7 @@ function exportBook(list) {
   const cover = `<div class="book-cover">
       <div class="bc-brand">سجلّي — يوميات المحاسب</div>
       <h1>مشاكل المحاسبين<br>وحلولها</h1>
-      <p class="bc-sub">${items.length} حالة عملية من سجل ${esc(name)}</p>
+      <p class="bc-sub">${isEn() ? `${items.length} practical cases from ${esc(name)}'s log` : `${items.length} حالة عملية من سجل ${esc(name)}`}</p>
       <p class="bc-date">${fmtDate(Date.now())}</p>
       <div class="bc-foot">sijli.itqan-ifrs.com</div>
     </div>`;
@@ -1701,3 +1708,28 @@ function initFeatures() {
 }
 
 initFeatures();
+
+/* ---- اللغة ---- */
+let _langBusy = false;
+function applyLangUI() {
+  const b = $("btnLang");
+  if (b) b.textContent = getLang() === "en" ? "ع" : "EN";
+  document.documentElement.lang = getLang();
+  document.documentElement.dir = getLang() === "en" ? "ltr" : "rtl";
+  applyDom(document.body);
+}
+window.__sijliAfterLang = () => { if (S.user) renderAll(); applyLangUI(); };
+function initLangUI() {
+  const b = $("btnLang");
+  if (b) b.addEventListener("click", () => { toggleLang(); });
+  initLang();
+  applyLangUI();
+  const obs = new MutationObserver(() => {
+    if (_langBusy || getLang() !== "en") return;
+    _langBusy = true;
+    try { applyDom(document.body); } catch (e) { /* ignore */ }
+    setTimeout(() => { _langBusy = false; }, 40);
+  });
+  obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+}
+initLangUI();
