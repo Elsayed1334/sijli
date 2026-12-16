@@ -396,3 +396,11 @@ body.printing main,body.printing .topbar,body.printing .site-foot,body.printing 
   .streak-num{font-size:28px}
   .book-cover{padding:40mm 8mm 0}
 }
+
+/* معاينة صورة الحالة */
+.share-img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line);margin:10px 0 4px;background:#fff}
+
+/* غلاف الكتاب */
+.book-cover{position:relative}
+.book-cover::before{content:"";position:absolute;inset-inline:0;top:0;height:24mm;background:linear-gradient(135deg,#0d7d74,#0a6159)}
+.book-cover .bc-foot{display:inline-block;border-top:1px solid #e2e8ef;padding-top:5mm}
