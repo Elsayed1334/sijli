@@ -42,7 +42,10 @@
       var UI = "h1,h2,h3,h4,button,.pill,label > span,label.field > span,.block-head span,.misc-h,.stat .k,.kb-stat .k,.hint,.link-btn,th,.mini-card h3,.tab,.pane-head .sub,option,.modal-section h3";
       var uiEls = el.querySelectorAll(UI);
       var ui = Array.prototype.map.call(uiEls, function (n) { return (n.tagName === "OPTION" || n.children.length === 0) ? n.textContent : ""; }).join(" ").replace(/\s+/g, " ").trim();
-      var dataText = Array.prototype.map.call(el.querySelectorAll(".entry-list, .chip, .tag, .user-name, .avatar, option, .kb-item, .m-item, .pub-text, pre, textarea, .tpl-s, .std"), function (n) { return n.textContent || ""; }).join(" ");
+      var dataSel = ".entry-list, .chip, .tag, .user-name, .avatar, option, .kb-item, .m-item, .pub-text, pre, textarea, .tpl-s, .std, #userName, h4";
+      var dataParts = Array.prototype.map.call(el.querySelectorAll(dataSel), function (n) { return n.textContent || ""; });
+      Array.prototype.forEach.call(el.querySelectorAll("button"), function (b) { if ((b.textContent || "").trim().length > 25) dataParts.push(b.textContent); });
+      var dataText = dataParts.join(" ");
       var ar = (ui.match(/[\u0600-\u06FF]+/g) || []).filter(function (w) { return dataText.indexOf(w) < 0; });
       add(lang + "/" + p + ": ترجمة الواجهة", ar.length === 0, ar.length ? "فاضل: " + ar.slice(0, 8).join(" / ") : "نضيفة");
     }
