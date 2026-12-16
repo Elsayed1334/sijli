@@ -392,6 +392,11 @@ body.printing main,body.printing .topbar,body.printing .site-foot,body.printing 
   .tpl-list{grid-template-columns:1fr}
 }
 @media (max-width:560px){
+  .brand-text small{display:none}
+  .brand-text strong{font-size:16px}
+  .brand-mark svg{width:26px;height:26px}
+  .user-chip{display:none}
+  .topbar-actions{gap:6px}
   .an-label{flex:0 0 96px;font-size:12px}
   .streak-num{font-size:28px}
   .book-cover{padding:40mm 8mm 0}
