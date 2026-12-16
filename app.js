@@ -1172,9 +1172,21 @@ function startVoice(targetId) {
     field.value = base + (finalText + interim).trim();
   };
   rec.onerror = (ev) => {
-    if (hint) hint.textContent = "التحويل وقف (" + (ev.error || "خطأ") + ") — تقدر تكتب النص أو تجرب تاني.";
+    const map = {
+      "not-allowed": "لازم تسمح للمتصفح باستخدام الميكروفون من إعدادات الموقع.",
+      "service-not-allowed": "الميكروفون ممنوع في المتصفح ده — استخدم Chrome أو اكتب النص.",
+      "no-speech": "مسمعتش كلام — دوس تاني واتكلم قريب من الميكروفون.",
+      "network": "التحويل محتاج إنترنت — اتأكد من الشبكة أو اكتب النص.",
+      "audio-capture": "مفيش ميكروفون متاح على الجهاز."
+    };
+    if (hint) hint.textContent = map[ev.error] || "التحويل وقف (" + (ev.error || "خطأ") + ") — تقدر تكتب النص أو تجرب تاني.";
   };
-  rec.onend = () => { _rec = null; if (hint) hint.textContent = "خلص التسجيل — راجع النص وعدّله قبل الحفظ."; };
+  rec.onend = () => {
+    _rec = null;
+    if (hint) hint.textContent = finalText.trim()
+      ? "خلص التسجيل — راجع النص وعدّله قبل الحفظ."
+      : "مسمعتش حاجة — دوس الزرار تاني واتكلم قريب من الميكروفون، أو اكتب النص.";
+  };
   try { rec.start(); } catch (e) { toast("مش قادر أبدأ التسجيل.", true); return; }
   _rec = rec;
   if (hint) hint.textContent = "بيسمع… اتكلم عادي، ودوس الزرار تاني عشان توقف.";
