@@ -378,14 +378,13 @@ body.printing main,body.printing .topbar,body.printing .site-foot,body.printing 
 
 /* الموبايل: شريط تنقل سفلي بدل ما يختفي */
 @media (max-width:900px){
+  .topbar-in{flex-wrap:wrap;height:auto;padding:8px 0 6px;gap:8px}
   .nav-pills{
-    display:flex;position:fixed;inset-inline:0;bottom:0;z-index:60;background:#fff;
-    border-top:1px solid var(--line);border-radius:0;padding:6px 8px;gap:4px;
-    overflow-x:auto;box-shadow:0 -8px 24px -18px rgba(16,24,40,.5);
+    display:flex;position:static;order:4;width:100%;background:#eef2f6;
+    border-radius:11px;padding:4px;gap:4px;overflow-x:auto;
   }
   .nav-pills .pill{padding:8px 12px;font-size:12.5px;white-space:nowrap;flex:0 0 auto}
-  .app-wrap{padding-bottom:92px}
-  .site-foot{margin-bottom:56px}
+  .app-wrap{padding-bottom:40px}
   .home-grid{grid-template-columns:1fr}
   .misc-grid{grid-template-columns:1fr}
   .an-label{flex:0 0 110px}
