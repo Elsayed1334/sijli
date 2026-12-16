@@ -9,8 +9,8 @@ import {
   updateDoc, deleteDoc, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, isConfigured } from "./firebase-config.js";
-import { STANDARDS, FRAMEWORKS, JOURNAL_TEMPLATES, WEEKLY_QUESTIONS, SYNONYMS } from "./templates.js?v=20261216r";
-import { T, getLang, setLang, toggleLang, applyDom, initLang, isEn } from "./i18n.js?v=20261216r";
+import { STANDARDS, FRAMEWORKS, JOURNAL_TEMPLATES, WEEKLY_QUESTIONS, SYNONYMS } from "./templates.js?v=20261216s";
+import { T, getLang, setLang, toggleLang, applyDom, initLang, isEn } from "./i18n.js?v=20261216s";
 
 export const CATEGORIES = [
   "ضريبة القيمة المضافة", "الزكاة والضريبة", "الرواتب والمستحقات",
