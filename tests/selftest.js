@@ -37,8 +37,12 @@
     var err = el ? el.querySelector(".auth-error") : null;
     add(lang + "/" + p + ": مفيش بانر خطأ", !err || err.hidden, err ? txt(err).slice(0, 80) : "");
     if (lang === "EN") {
-      var arabic = (t.match(/[\u0600-\u06FF]/g) || []).length;
-      add(lang + "/" + p + ": الترجمة الإنجليزية", arabic <= Math.max(6, Math.round(t.length * 0.02)), arabic + " حرف عربي من " + t.length);
+      // بنقيس واجهة الاستخدام بس: بنشيل بيانات المستخدم (الحالات، النصوص المكتوبة) قبل العدّ
+      var clone = el.cloneNode(true);
+      Array.prototype.forEach.call(clone.querySelectorAll(".entry-list, .kb-item, .kb-list, textarea, pre, input, .pub-text, .st-text"), function (n) { n.parentNode && n.parentNode.removeChild(n); });
+      var ui = (clone.textContent || "").replace(/\s+/g, " ").trim();
+      var ar = ui.match(/[\u0600-\u06FF]+/g) || [];
+      add(lang + "/" + p + ": ترجمة الواجهة", ar.length === 0, ar.length ? "فاضل: " + ar.slice(0, 6).join(" / ") : "نضيفة");
     }
   }
 

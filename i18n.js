@@ -463,6 +463,7 @@ export function T(ar) {
 }
 
 const ATTRS = ["placeholder", "title", "aria-label", "alt"];
+const ORIG_ATTR = new WeakMap();
 const SKIP = { SCRIPT: 1, STYLE: 1, CODE: 1 };
 
 export function applyDom(root) {
@@ -489,13 +490,13 @@ export function applyDom(root) {
     ATTRS.forEach((a) => {
       const v = el.getAttribute(a);
       if (!v) return;
-      const key = "en:" + a;
-      const stored = el.dataset[key];
+      let store = ORIG_ATTR.get(el);
+      if (!store) { store = {}; ORIG_ATTR.set(el, store); }
       if (lang === "en") {
-        if (!stored && EN[v.trim()]) { el.dataset[key] = v; el.setAttribute(a, EN[v.trim()]); }
-      } else if (stored) {
-        el.setAttribute(a, stored);
-        delete el.dataset[key];
+        if (!store[a] && EN[v.trim()]) { store[a] = v; el.setAttribute(a, EN[v.trim()]); }
+      } else if (store[a]) {
+        el.setAttribute(a, store[a]);
+        delete store[a];
       }
     });
   });
