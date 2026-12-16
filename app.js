@@ -9,8 +9,8 @@ import {
   updateDoc, deleteDoc, query, where, serverTimestamp
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, isConfigured } from "./firebase-config.js";
-import { STANDARDS, FRAMEWORKS, JOURNAL_TEMPLATES, WEEKLY_QUESTIONS, SYNONYMS } from "./templates.js";
-import { T, getLang, setLang, toggleLang, applyDom, initLang, isEn } from "./i18n.js";
+import { STANDARDS, FRAMEWORKS, JOURNAL_TEMPLATES, WEEKLY_QUESTIONS, SYNONYMS } from "./templates.js?v=20261216p";
+import { T, getLang, setLang, toggleLang, applyDom, initLang, isEn } from "./i18n.js?v=20261216p";
 
 export const CATEGORIES = [
   "ضريبة القيمة المضافة", "الزكاة والضريبة", "الرواتب والمستحقات",
@@ -50,13 +50,15 @@ function parseTags(v) {
 function fmtDate(ms) {
   if (!ms) return "";
   try {
-    return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "long", year: "numeric" }).format(new Date(ms));
+    const loc = (typeof getLang === "function" && getLang() === "en") ? "en-GB" : "ar-EG-u-nu-latn";
+    return new Intl.DateTimeFormat(loc, { day: "numeric", month: "long", year: "numeric" }).format(new Date(ms));
   } catch (e) { return new Date(ms).toLocaleDateString(); }
 }
 function fmtShort(ms) {
   if (!ms) return "";
   try {
-    return new Intl.DateTimeFormat("ar-EG-u-nu-latn", { day: "numeric", month: "short" }).format(new Date(ms));
+    const loc = (typeof getLang === "function" && getLang() === "en") ? "en-GB" : "ar-EG-u-nu-latn";
+    return new Intl.DateTimeFormat(loc, { day: "numeric", month: "short" }).format(new Date(ms));
   } catch (e) { return new Date(ms).toLocaleDateString(); }
 }
 function toast(msg, isErr) {
