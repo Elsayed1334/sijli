@@ -307,7 +307,31 @@ const EN = {
   "الرئيسية": "Home",
   "سجلت النهاردة": "Logged today",
   "متابعات مستحقة": "Follow-ups due",
-  "تحدي الأسبوع": "Weekly challenge"
+  "تحدي الأسبوع": "Weekly challenge",
+  "استخدم في حالة جديدة": "Use in a new case",
+  "دوّر في القوالب… (رواتب، إهلاك، مخزون)": "Search templates… (payroll, depreciation, inventory)",
+  "دوّر بكلمة… (مثال: تحصيل، مخزون، قيد)": "Search by word… (e.g. collection, inventory, entry)",
+  "دوّر في الحالات…": "Search the cases…",
+  "حالة جديدة": "New case",
+  "اعرض الإجابة": "Show the answer",
+  "نسخ كنص": "Copy as text",
+  "فاتورة في سند": "Invoice in Sanad",
+  "انشر كصفحة عامة": "Publish as a public page",
+  "إلغاء النشر": "Unpublish",
+  "تعديل": "Edit",
+  "حذف": "Delete",
+  "PDF": "PDF",
+  "صورة": "Image",
+  "المرفقات": "Attachments",
+  "حالات متشابهة": "Similar cases",
+  "المعيار / المرجع النظامي": "Standard / legal reference",
+  "الصفحة العامة": "Public page",
+  "نسخ اللينك": "Copy link",
+  "بحث": "Search",
+  "تصدير CSV": "Export CSV",
+  "تصدير PDF": "Export PDF",
+  "أكتر الوسوم": "Most used tags",
+  "التصنيفات": "Categories"
 };
 
 
